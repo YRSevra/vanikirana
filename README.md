@@ -16,6 +16,11 @@ Traditional Point-of-Sale (POS) systems fail Kirana stores because:
 3. **Inventory Blindspots:** Shopkeepers physically search shelves or warehouses to guess what needs replenishment.
 4. **Disjointed Accounting:** Operating expenses (rent, electricity, salaries, transport) are lost on paper slips.
 
+### Target Users
+- **Tier 2/3 and Village Kirana Stores:** Small family-run grocers who prefer vernacular voice input (Hindi, Gujarati, regional terms) over complex English POS software.
+- **Urban Neighborhood Groceries:** Busy standalone shops handling high customer volumes during peak morning and evening rush hours.
+- **Semi-Digital Micro-Retailers:** Shopkeepers currently relying on paper bahi-khata notebooks who want automated inventory, expense tracking, and true profit analytics without friction.
+
 ### The VaniKirana 2.0 Solution
 **VaniKirana 2.0 (वाणी किराना)** transforms voice-first billing into a practical, comprehensive **Smart Kirana Shop Management System** tailored for Indian village, small-town, and urban grocery stores.
 
@@ -188,12 +193,12 @@ CREATE TABLE stock_movements (
 
 | Screen | Description |
 |---|---|
-| ![Billing](file:///Users/YASH/Portfolio/Opportunity/Wispr_Flow/vanikirana/screenshot_v2_billing.png) | **Voice & Barcode Billing:** Multi-customer sessions, voice recognition, itemized table, and total bar |
-| ![Inventory](file:///Users/YASH/Portfolio/Opportunity/Wispr_Flow/vanikirana/screenshot_v2_inventory.png) | **Smart Inventory:** Category filtering, stock status badges, selling price, cost, and gross margin % |
-| ![Purchases](file:///Users/YASH/Portfolio/Opportunity/Wispr_Flow/vanikirana/screenshot_v2_purchases.png) | **Stock In / Purchases:** Record incoming goods from suppliers; stock and cost basis auto-increase |
-| ![Expenses](file:///Users/YASH/Portfolio/Opportunity/Wispr_Flow/vanikirana/screenshot_v2_expenses.png) | **Expense Tracking:** Shop rent, electricity, salaries, transport, and packaging with monthly KPIs |
-| ![Reorder](file:///Users/YASH/Portfolio/Opportunity/Wispr_Flow/vanikirana/screenshot_v2_reorder.png) | **Reorder List:** Low-stock alerts, replenishment suggestions, and 1-click purchase order trigger |
-| ![Analytics](file:///Users/YASH/Portfolio/Opportunity/Wispr_Flow/vanikirana/screenshot_v2_analytics.png) | **Monthly P&L Analytics:** Sales Revenue, COGS, Gross Profit, Expenses, Net Profit, and CSV exports |
+| ![Billing](./screenshot_v2_billing.png) | **Voice & Barcode Billing:** Multi-customer sessions, voice recognition, itemized table, and total bar |
+| ![Inventory](./screenshot_v2_inventory.png) | **Smart Inventory:** Category filtering, stock status badges, selling price, cost, and gross margin % |
+| ![Purchases](./screenshot_v2_purchases.png) | **Stock In / Purchases:** Record incoming goods from suppliers; stock and cost basis auto-increase |
+| ![Expenses](./screenshot_v2_expenses.png) | **Expense Tracking:** Shop rent, electricity, salaries, transport, and packaging with monthly KPIs |
+| ![Reorder](./screenshot_v2_reorder.png) | **Reorder List:** Low-stock alerts, replenishment suggestions, and 1-click purchase order trigger |
+| ![Analytics](./screenshot_v2_analytics.png) | **Monthly P&L Analytics:** Sales Revenue, COGS, Gross Profit, Expenses, Net Profit, and CSV exports |
 
 ---
 
@@ -270,3 +275,21 @@ Open your browser at: **`http://localhost:8080`**
    - Click on **Analytics & P&L** tab.
    - See Total Sales Revenue, Cost of Goods Sold (COGS), Gross Profit, Operating Expenses, and Actual Net Profit (`Gross Profit - Expenses`).
    - Click *"P&L Summary CSV"* to export the report.
+
+---
+
+## 10. Known Limitations
+
+- **Voice Deletion Sensitivity:** Natural language REMOVE commands (e.g. *"Chini hata do"*) depend on ambient noise and speech recognition fidelity; shopkeepers can always tap the trash icon on any bill line for 1-click manual deletion.
+- **Camera Barcode Permissions:** Mobile and browser camera barcode scanning requires standard WebRTC video permissions over HTTPS/localhost. (Hardware USB/Bluetooth laser scanners work universally without permissions).
+- **Single-Device Local Database:** SQLite WAL provides zero-latency local resilience for a single counter; multi-terminal cloud synchronization is planned in the roadmap.
+
+---
+
+## 11. Future Roadmap
+
+1. **Multi-Counter Realtime Sync:** Cloud-backed replication with offline-first local fallback for larger kirana stores with multiple billing counters.
+2. **Customer Udhar / Khata Book Integration:** Credit account ledger allowing shopkeepers to record customer credit balances and send WhatsApp payment reminders.
+3. **Smart Voice Purchase Orders:** Voice-driven goods arrival entry (*"Tata salt ke 20 packet aaye 22 rupaye ke bhav se"*) to match billing ease.
+4. **Offline Local Whisper Model:** On-device neural voice recognition for zero-internet rural environments.
+5. **Supplier Direct WhatsApp Reorders:** 1-click export of the low-stock reorder list directly to local wholesale distributors via WhatsApp.
