@@ -7,6 +7,7 @@ import {
   Plus,
   RefreshCw,
   ShoppingBag,
+  Barcode,
 } from 'lucide-react';
 import { ParsedLine, Product, Unit, LineStatus } from '../../shared/types';
 
@@ -16,6 +17,7 @@ interface BillTableProps {
   onUpdateLine: (index: number, updated: Partial<ParsedLine>) => void;
   onDeleteLine: (index: number) => void;
   onAddManualLine: () => void;
+  onOpenScanner?: () => void;
   customerNumber?: number;
   sessionState?: string;
   intentNotice?: { type: 'success' | 'warning'; message: string } | null;
@@ -29,6 +31,7 @@ export const BillTable: React.FC<BillTableProps> = ({
   onUpdateLine,
   onDeleteLine,
   onAddManualLine,
+  onOpenScanner,
   customerNumber = 1,
   sessionState = 'ACTIVE',
   intentNotice,
@@ -168,13 +171,25 @@ export const BillTable: React.FC<BillTableProps> = ({
             {sessionState}
           </span>
         </div>
-        <button
-          onClick={onAddManualLine}
-          className="flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg border border-emerald-200 transition"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Add Item Manually</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {onOpenScanner && (
+            <button
+              onClick={onOpenScanner}
+              className="flex items-center gap-1 text-xs font-semibold text-emerald-800 hover:text-emerald-950 bg-emerald-100/80 hover:bg-emerald-200 px-3 py-1.5 rounded-lg border border-emerald-300 transition"
+              title="Open Barcode Scanner"
+            >
+              <Barcode className="w-3.5 h-3.5" />
+              <span>Scan Barcode</span>
+            </button>
+          )}
+          <button
+            onClick={onAddManualLine}
+            className="flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg border border-emerald-200 transition"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Item Manually</span>
+          </button>
+        </div>
       </div>
 
       {/* Dynamic Voice Intent Feedback Notice (e.g. "Removed: 2 kilo chini", or "Item not found in bill") */}
@@ -202,8 +217,8 @@ export const BillTable: React.FC<BillTableProps> = ({
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+        <div className="overflow-x-auto -mx-2 sm:mx-0">
+          <table className="w-full min-w-[560px] text-left border-collapse">
             <thead>
               <tr className="border-b border-gray-200 text-[11px] font-bold text-gray-400 uppercase tracking-wider">
                 <th className="py-2.5 px-3">Product</th>

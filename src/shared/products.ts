@@ -11,6 +11,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'kg',
     pricePaise: 4200, // ₹42/kg
     allowedUnits: ['kg', 'g'],
+    barcode: '8901725131015',
+    stockQtyMilli: 50000,
+    lowStockThreshold: 10000,
   },
   {
     id: 'p-britannia-biscuit',
@@ -23,6 +26,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'packet',
     pricePaise: 2000, // ₹20/packet
     allowedUnits: ['packet', 'pcs'],
+    barcode: '8901063012212',
+    stockQtyMilli: 40000,
+    lowStockThreshold: 10000,
   },
   {
     id: 'p-parle-g',
@@ -35,6 +41,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'packet',
     pricePaise: 1000, // ₹10/packet
     allowedUnits: ['packet', 'pcs'],
+    barcode: '8901719101031',
+    stockQtyMilli: 60000,
+    lowStockThreshold: 15000,
   },
   {
     id: 'p-refined-oil',
@@ -48,6 +57,9 @@ export const SEED_PRODUCTS: Product[] = [
     pricePaise: 16000, // ₹160/kg
     allowedUnits: ['kg', 'g', 'l', 'ml'],
     densityKgPerL: 0.91,
+    barcode: '8901234001004',
+    stockQtyMilli: 35000,
+    lowStockThreshold: 8000,
   },
   {
     id: 'p-groundnut-oil',
@@ -62,6 +74,9 @@ export const SEED_PRODUCTS: Product[] = [
     pricePaise: 19000, // ₹190/kg
     allowedUnits: ['kg', 'g', 'l', 'ml'],
     densityKgPerL: 0.91,
+    barcode: '8901234001005',
+    stockQtyMilli: 25000,
+    lowStockThreshold: 5000,
   },
   {
     id: 'p-mustard-oil',
@@ -75,6 +90,9 @@ export const SEED_PRODUCTS: Product[] = [
     pricePaise: 17500, // ₹175/kg
     allowedUnits: ['kg', 'g', 'l', 'ml'],
     densityKgPerL: 0.91,
+    barcode: '8901234001006',
+    stockQtyMilli: 30000,
+    lowStockThreshold: 5000,
   },
   {
     id: 'p-sugar',
@@ -87,6 +105,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'kg',
     pricePaise: 4500, // ₹45/kg
     allowedUnits: ['kg', 'g'],
+    barcode: '8901234567890',
+    stockQtyMilli: 50000,
+    lowStockThreshold: 10000,
   },
   {
     id: 'p-chai-patti',
@@ -99,6 +120,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'kg',
     pricePaise: 40000, // ₹400/kg
     allowedUnits: ['kg', 'g'],
+    barcode: '8901234001008',
+    stockQtyMilli: 20000,
+    lowStockThreshold: 5000,
   },
   {
     id: 'p-rice',
@@ -111,6 +135,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'kg',
     pricePaise: 6000, // ₹60/kg
     allowedUnits: ['kg', 'g'],
+    barcode: '8901234001009',
+    stockQtyMilli: 50000,
+    lowStockThreshold: 10000,
   },
   {
     id: 'p-maggi',
@@ -123,6 +150,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'packet',
     pricePaise: 1400, // ₹14/packet
     allowedUnits: ['packet', 'pcs'],
+    barcode: '8901058852274',
+    stockQtyMilli: 50000,
+    lowStockThreshold: 10000,
   },
   {
     id: 'p-eggs',
@@ -135,6 +165,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'pcs',
     pricePaise: 700, // ₹7/pc
     allowedUnits: ['pcs', 'dozen'],
+    barcode: '8901234001011',
+    stockQtyMilli: 60000,
+    lowStockThreshold: 12000,
   },
   {
     id: 'p-milk',
@@ -147,6 +180,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'l',
     pricePaise: 5600, // ₹56/l
     allowedUnits: ['l', 'ml'],
+    barcode: '8901262010051',
+    stockQtyMilli: 30000,
+    lowStockThreshold: 6000,
   },
   {
     id: 'p-toor-dal',
@@ -159,6 +195,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'kg',
     pricePaise: 16000, // ₹160/kg
     allowedUnits: ['kg', 'g'],
+    barcode: '8901234001013',
+    stockQtyMilli: 25000,
+    lowStockThreshold: 5000,
   },
   {
     id: 'p-moong-dal',
@@ -171,6 +210,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'kg',
     pricePaise: 12000, // ₹120/kg
     allowedUnits: ['kg', 'g'],
+    barcode: '8901234001015',
+    stockQtyMilli: 20000,
+    lowStockThreshold: 5000,
   },
   {
     id: 'p-chana-dal',
@@ -183,6 +225,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'kg',
     pricePaise: 9000, // ₹90/kg
     allowedUnits: ['kg', 'g'],
+    barcode: '8901234001016',
+    stockQtyMilli: 25000,
+    lowStockThreshold: 5000,
   },
   {
     id: 'p-besan',
@@ -195,6 +240,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'kg',
     pricePaise: 8000, // ₹80/kg
     allowedUnits: ['kg', 'g'],
+    barcode: '8901234001014',
+    stockQtyMilli: 30000,
+    lowStockThreshold: 6000,
   },
   {
     id: 'p-salt',
@@ -207,6 +255,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'kg',
     pricePaise: 2500, // ₹25/kg
     allowedUnits: ['kg', 'g', 'packet'],
+    barcode: '8904043901004',
+    stockQtyMilli: 50000,
+    lowStockThreshold: 10000,
   },
   {
     id: 'p-haldi',
@@ -219,6 +270,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'kg',
     pricePaise: 26000, // ₹260/kg
     allowedUnits: ['kg', 'g', 'packet'],
+    barcode: '8901234001019',
+    stockQtyMilli: 15000,
+    lowStockThreshold: 3000,
   },
   {
     id: 'p-mirchi',
@@ -231,6 +285,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'kg',
     pricePaise: 32000, // ₹320/kg
     allowedUnits: ['kg', 'g', 'packet'],
+    barcode: '8901234001020',
+    stockQtyMilli: 15000,
+    lowStockThreshold: 3000,
   },
   {
     id: 'p-dhaniya-jeera',
@@ -243,6 +300,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'kg',
     pricePaise: 28000, // ₹280/kg
     allowedUnits: ['kg', 'g', 'packet'],
+    barcode: '8901234001021',
+    stockQtyMilli: 15000,
+    lowStockThreshold: 3000,
   },
   {
     id: 'p-poha',
@@ -255,6 +315,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'kg',
     pricePaise: 5000, // ₹50/kg
     allowedUnits: ['kg', 'g'],
+    barcode: '8901234001023',
+    stockQtyMilli: 25000,
+    lowStockThreshold: 5000,
   },
   {
     id: 'p-suji',
@@ -267,6 +330,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'kg',
     pricePaise: 4500, // ₹45/kg
     allowedUnits: ['kg', 'g'],
+    barcode: '8901234001024',
+    stockQtyMilli: 25000,
+    lowStockThreshold: 5000,
   },
   {
     id: 'p-soap',
@@ -279,6 +345,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'pcs',
     pricePaise: 3500, // ₹35/pc
     allowedUnits: ['pcs'],
+    barcode: '8901396316128',
+    stockQtyMilli: 40000,
+    lowStockThreshold: 8000,
   },
   {
     id: 'p-washing-powder',
@@ -291,6 +360,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'kg',
     pricePaise: 14000, // ₹140/kg
     allowedUnits: ['kg', 'g', 'packet'],
+    barcode: '8901030383840',
+    stockQtyMilli: 30000,
+    lowStockThreshold: 6000,
   },
   {
     id: 'p-toothpaste',
@@ -303,6 +375,9 @@ export const SEED_PRODUCTS: Product[] = [
     baseUnit: 'pcs',
     pricePaise: 5500, // ₹55/pc
     allowedUnits: ['pcs'],
+    barcode: '8901314010527',
+    stockQtyMilli: 30000,
+    lowStockThreshold: 6000,
   },
   {
     id: 'p-ghee',
@@ -316,6 +391,9 @@ export const SEED_PRODUCTS: Product[] = [
     pricePaise: 65000, // ₹650/kg
     allowedUnits: ['kg', 'g', 'l', 'ml'],
     densityKgPerL: 0.90,
+    barcode: '8901234001028',
+    stockQtyMilli: 15000,
+    lowStockThreshold: 3000,
   },
 ];
 

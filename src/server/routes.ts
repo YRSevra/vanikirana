@@ -3,13 +3,20 @@ import Database from 'better-sqlite3';
 import {
   getAllProducts,
   getProductById,
+  getProductByBarcode,
+  createProduct,
+  updateProduct,
+  deleteProduct,
+  reduceProductStock,
   updateProductPrice,
   saveTransaction,
   getTransactions,
+  getTransactionById,
 } from './db';
 import { roundHalfUpPaise } from '../shared/billing';
 import { parseOrder } from '../shared/parser';
-import { BillLine } from '../shared/types';
+import { BillLine, Product } from '../shared/types';
+import { generateInvoicePdf } from '../shared/pdf';
 
 export function createRouter(db: Database.Database): Router {
   const router = Router();
@@ -29,18 +36,60 @@ export function createRouter(db: Database.Database): Router {
     }
   });
 
-  // PUT /api/products/:id
+  // GET /api/products/barcode/:barcode
+  router.get('/products/barcode/:barcode', (req: Request, res: Response) => {
+    try {
+      const barcode = req.params.barcode as string;
+      const product = getProductByBarcode(db, barcode);
+      if (!product) {
+        return res.status(404).json({
+          error: 'Product not found',
+          message: `No product found with barcode '${barcode}'`,
+        });
+      }
+      res.json(product);
+    } catch (err: any) {
+      res.status(500).json({ error: 'Barcode lookup failed', message: err.message });
+    }
+  });
+
+  // POST /api/products (Add new product)
+  router.post('/products', (req: Request, res: Response) => {
+    try {
+      const { name, baseUnit, pricePaise, allowedUnits, barcode, stockQtyMilli, lowStockThreshold, aliases, densityKgPerL } = req.body;
+      if (!name || typeof name !== 'string') {
+        return res.status(400).json({ error: 'Invalid name', message: 'Product name is required' });
+      }
+      if (typeof pricePaise !== 'number' || !Number.isInteger(pricePaise) || pricePaise < 0) {
+        return res.status(400).json({ error: 'Invalid pricePaise', message: 'pricePaise must be a non-negative integer' });
+      }
+
+      const id = req.body.id || `p-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Math.random().toString(36).substring(2, 6)}`;
+      const created = createProduct(db, {
+        id,
+        name,
+        aliases: aliases || [name.toLowerCase()],
+        baseUnit: baseUnit || 'packet',
+        pricePaise,
+        allowedUnits: allowedUnits || [baseUnit || 'packet'],
+        densityKgPerL,
+        barcode: barcode ? String(barcode).trim() : undefined,
+        stockQtyMilli: stockQtyMilli ?? 50000,
+        lowStockThreshold: lowStockThreshold ?? 10000,
+      });
+
+      res.status(201).json(created);
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to create product', message: err.message });
+    }
+  });
+
+  // PUT /api/products/:id (Update product details, price, or stock)
   router.put('/products/:id', (req: Request, res: Response) => {
     const id = req.params.id as string;
-    const { pricePaise } = req.body;
+    const { pricePaise, stockQtyMilli, name, barcode, lowStockThreshold, allowedUnits, baseUnit, aliases } = req.body;
 
-    // Validation: pricePaise must be an integer >= 0
-    if (
-      pricePaise === undefined ||
-      typeof pricePaise !== 'number' ||
-      !Number.isInteger(pricePaise) ||
-      pricePaise < 0
-    ) {
+    if (pricePaise !== undefined && (typeof pricePaise !== 'number' || !Number.isInteger(pricePaise) || pricePaise < 0)) {
       return res.status(400).json({
         error: 'Invalid pricePaise',
         message: 'pricePaise must be a non-negative integer representing paise',
@@ -48,13 +97,37 @@ export function createRouter(db: Database.Database): Router {
     }
 
     try {
-      const updated = updateProductPrice(db, id, pricePaise);
+      const updated = updateProduct(db, id, {
+        ...(pricePaise !== undefined ? { pricePaise } : {}),
+        ...(stockQtyMilli !== undefined ? { stockQtyMilli } : {}),
+        ...(name !== undefined ? { name } : {}),
+        ...(barcode !== undefined ? { barcode } : {}),
+        ...(lowStockThreshold !== undefined ? { lowStockThreshold } : {}),
+        ...(allowedUnits !== undefined ? { allowedUnits } : {}),
+        ...(baseUnit !== undefined ? { baseUnit } : {}),
+        ...(aliases !== undefined ? { aliases } : {}),
+      });
+
       if (!updated) {
         return res.status(404).json({ error: 'Product not found', message: `No product with id '${id}'` });
       }
       res.json(updated);
     } catch (err: any) {
       res.status(500).json({ error: 'Failed to update product', message: err.message });
+    }
+  });
+
+  // DELETE /api/products/:id (Delete product)
+  router.delete('/products/:id', (req: Request, res: Response) => {
+    const id = req.params.id as string;
+    try {
+      const deleted = deleteProduct(db, id);
+      if (!deleted) {
+        return res.status(404).json({ error: 'Product not found', message: `No product with id '${id}'` });
+      }
+      res.json({ ok: true, id });
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to delete product', message: err.message });
     }
   });
 
@@ -150,6 +223,13 @@ export function createRouter(db: Database.Database): Router {
         lines: verifiedLines,
       });
 
+      // Automatically reduce product inventory stock in SQLite
+      try {
+        reduceProductStock(db, verifiedLines);
+      } catch (stockErr) {
+        console.warn('[VaniKirana] Stock reduction warning:', stockErr);
+      }
+
       res.status(201).json({
         ok: true,
         transaction: {
@@ -170,6 +250,45 @@ export function createRouter(db: Database.Database): Router {
       res.json(transactions);
     } catch (err: any) {
       res.status(500).json({ error: 'Failed to retrieve transactions', message: err.message });
+    }
+  });
+
+  // GET /api/transactions/:id
+  router.get('/transactions/:id', (req: Request, res: Response) => {
+    try {
+      const tx = getTransactionById(db, req.params.id as string);
+      if (!tx) {
+        return res.status(404).json({ error: 'Transaction not found', message: `No transaction with id '${req.params.id}'` });
+      }
+      res.json(tx);
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to retrieve transaction', message: err.message });
+    }
+  });
+
+  // GET /api/transactions/:id/pdf
+  router.get('/transactions/:id/pdf', (req: Request, res: Response) => {
+    try {
+      const tx = getTransactionById(db, req.params.id as string);
+      if (!tx) {
+        return res.status(404).json({ error: 'Transaction not found', message: `No transaction with id '${req.params.id}'` });
+      }
+
+      const pdfBytes = generateInvoicePdf({
+        id: tx.id,
+        createdAt: tx.createdAt,
+        language: tx.language,
+        transcript: tx.transcript,
+        totalPaise: tx.totalPaise,
+        itemCount: tx.itemCount,
+        lines: tx.lines,
+      });
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="VaniKirana_Bill_${tx.id}.pdf"`);
+      res.send(Buffer.from(pdfBytes));
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to generate PDF', message: err.message });
     }
   });
 

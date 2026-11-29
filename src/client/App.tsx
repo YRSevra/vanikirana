@@ -4,11 +4,23 @@ import { MicPanel } from './components/MicPanel';
 import { Transcript } from './components/Transcript';
 import { BillTable } from './components/BillTable';
 import { TotalBar } from './components/TotalBar';
-import { HistoryDrawer } from './components/HistoryDrawer';
+import { HistoryDrawer, StoredTx } from './components/HistoryDrawer';
 import { InventoryDrawer } from './components/InventoryDrawer';
+import { BillModal } from './components/BillModal';
+import { BarcodeScannerModal } from './components/BarcodeScannerModal';
 import { VoiceRecognitionController, SupportedLanguage } from './lib/speechRecognition';
+import { initHardwareBarcodeListener } from './lib/barcodeScanner';
 import { formatBillAnnouncement, speakText, stopSpeaking } from './lib/speechSynthesis';
-import { fetchProducts, updateProductPrice, createTransaction, fetchTransactions } from './lib/api';
+import {
+  fetchProducts,
+  updateProductPrice,
+  createTransaction,
+  fetchTransactions,
+  createProduct,
+  updateProduct as apiUpdateProduct,
+  deleteProduct as apiDeleteProduct,
+  fetchProductByBarcode,
+} from './lib/api';
 import { SEED_PRODUCTS } from '../shared/products';
 import { parseOrder } from '../shared/parser';
 import { computeBill } from '../shared/billing';
@@ -40,6 +52,10 @@ export const App: React.FC = () => {
 
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isInventoryOpen, setIsInventoryOpen] = useState(false);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [viewingTx, setViewingTx] = useState<StoredTx | null>(null);
+  const [viewingFormat, setViewingFormat] = useState<'a4' | 'thermal'>('a4');
+  const [justSavedTx, setJustSavedTx] = useState<StoredTx | null>(null);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -370,7 +386,9 @@ export const App: React.FC = () => {
       };
 
       const result = await createTransaction(payload);
-      const txId = result?.transaction?.id || 'Saved';
+      const savedTx = result?.transaction;
+      setJustSavedTx(savedTx || null);
+      const txId = savedTx?.id || 'Saved';
       setSuccessBanner(
         `Customer #${activeSession.customerNumber} bill confirmed & saved successfully! (Tx ID: ${txId})`
       );
@@ -417,10 +435,96 @@ export const App: React.FC = () => {
     }
   };
 
-  // Handle price update in inventory
+  // Handle Barcode Detection (Camera, USB Scanner, or Manual Search)
+  const handleBarcodeScanned = async (barcode: string) => {
+    const raw = barcode.trim();
+    if (!raw) return;
+
+    // Check local products in memory
+    let matched = products.find(
+      (p) =>
+        (p.barcode && p.barcode === raw) ||
+        p.id.toLowerCase() === raw.toLowerCase()
+    );
+
+    // If not found locally, query server database
+    if (!matched) {
+      try {
+        matched = (await fetchProductByBarcode(raw)) || undefined;
+        if (matched) {
+          setProducts((prev) => (prev.some((p) => p.id === matched!.id) ? prev : [...prev, matched!]));
+        }
+      } catch {}
+    }
+
+    if (matched) {
+      updateActiveSession((sess) => {
+        const existingIdx = sess.lines.findIndex((l) => l.productId === matched!.id);
+        if (existingIdx !== -1) {
+          const nextLines = [...sess.lines];
+          const curr = nextLines[existingIdx];
+          nextLines[existingIdx] = {
+            ...curr,
+            qtyMilli: curr.qtyMilli + 1000,
+          };
+          return { ...sess, lines: nextLines, updatedAt: Date.now() };
+        } else {
+          const newLine: ParsedLine = {
+            rawText: matched!.name,
+            productId: matched!.id,
+            candidates: [matched!.id],
+            qtyMilli: 1000,
+            unit: matched!.baseUnit,
+            status: 'matched',
+          };
+          return { ...sess, lines: [...sess.lines, newLine], updatedAt: Date.now() };
+        }
+      });
+
+      setIntentNotice({
+        type: 'success',
+        message: `Scanned: ${matched.name} (+1 ${matched.baseUnit} @ ₹${(matched.pricePaise / 100).toFixed(2)})`,
+      });
+      setIsScannerOpen(false);
+    } else {
+      setIntentNotice({
+        type: 'warning',
+        message: `Unknown Barcode '${raw}'. Tap Prices/Inventory to register this product.`,
+      });
+    }
+  };
+
+  // Hardware USB/Bluetooth Barcode Scanner Listener
+  useEffect(() => {
+    const cleanupScanner = initHardwareBarcodeListener({
+      onScan: (code) => {
+        handleBarcodeScanned(code);
+      },
+    });
+    return () => {
+      cleanupScanner();
+    };
+  }, [products]);
+
+  // Handle product updates in inventory
   const handleUpdatePrice = async (id: string, newPricePaise: number) => {
     const updated = await updateProductPrice(id, newPricePaise);
     setProducts((prev) => prev.map((p) => (p.id === id ? updated : p)));
+  };
+
+  const handleUpdateProduct = async (id: string, updates: Partial<Product>) => {
+    const updated = await apiUpdateProduct(id, updates);
+    setProducts((prev) => prev.map((p) => (p.id === id ? updated : p)));
+  };
+
+  const handleCreateProduct = async (newProd: Partial<Product>) => {
+    const created = await createProduct(newProd);
+    setProducts((prev) => [...prev, created]);
+  };
+
+  const handleDeleteProduct = async (id: string) => {
+    await apiDeleteProduct(id);
+    setProducts((prev) => prev.filter((p) => p.id !== id));
   };
 
   return (
@@ -431,6 +535,7 @@ export const App: React.FC = () => {
         onLanguageChange={handleLanguageChange}
         onOpenHistory={() => setIsHistoryOpen(true)}
         onOpenInventory={() => setIsInventoryOpen(true)}
+        onOpenScanner={() => setIsScannerOpen(true)}
         historyCount={transactions.length}
         sessions={sessions}
         activeSessionId={activeSessionId}
@@ -440,19 +545,46 @@ export const App: React.FC = () => {
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
-        {/* Success Banner */}
+        {/* Success Banner with Immediate Print / View Actions */}
         {successBanner && (
-          <div className="p-4 bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-2xl flex items-center justify-between shadow-sm animate-fade-in">
-            <div className="flex items-center gap-2 font-semibold text-sm">
+          <div className="p-3.5 sm:p-4 bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm animate-fade-in">
+            <div className="flex items-center gap-2 font-semibold text-xs sm:text-sm">
               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
               <span>{successBanner}</span>
             </div>
-            <button
-              onClick={() => setSuccessBanner(null)}
-              className="text-emerald-700 hover:text-emerald-900 font-bold px-2 py-0.5"
-            >
-              ✕
-            </button>
+            <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+              {justSavedTx && (
+                <>
+                  <button
+                    onClick={() => {
+                      setViewingTx(justSavedTx);
+                      setViewingFormat('a4');
+                    }}
+                    className="px-2.5 py-1 text-xs font-bold rounded-lg bg-[#0B5D3B] hover:bg-[#0F764C] text-white shadow-xs transition"
+                  >
+                    View Bill
+                  </button>
+                  <button
+                    onClick={() => {
+                      setViewingTx(justSavedTx);
+                      setViewingFormat('thermal');
+                    }}
+                    className="px-2.5 py-1 text-xs font-bold rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs transition"
+                  >
+                    Thermal Receipt
+                  </button>
+                </>
+              )}
+              <button
+                onClick={() => {
+                  setSuccessBanner(null);
+                  setJustSavedTx(null);
+                }}
+                className="text-emerald-700 hover:text-emerald-900 font-bold px-2 py-0.5 text-xs"
+              >
+                ✕
+              </button>
+            </div>
           </div>
         )}
 
@@ -499,6 +631,7 @@ export const App: React.FC = () => {
           onUpdateLine={handleUpdateLine}
           onDeleteLine={handleDeleteLine}
           onAddManualLine={handleAddManualLine}
+          onOpenScanner={() => setIsScannerOpen(true)}
           customerNumber={activeSession.customerNumber}
           sessionState={activeSession.state}
           intentNotice={intentNotice}
@@ -521,6 +654,10 @@ export const App: React.FC = () => {
         onClose={() => setIsHistoryOpen(false)}
         transactions={transactions}
         isLoading={isLoadingHistory}
+        onViewBill={(tx, format) => {
+          setViewingTx(tx);
+          setViewingFormat(format || 'a4');
+        }}
       />
 
       <InventoryDrawer
@@ -528,6 +665,24 @@ export const App: React.FC = () => {
         onClose={() => setIsInventoryOpen(false)}
         products={products}
         onUpdatePrice={handleUpdatePrice}
+        onUpdateProduct={handleUpdateProduct}
+        onCreateProduct={handleCreateProduct}
+        onDeleteProduct={handleDeleteProduct}
+      />
+
+      {/* Barcode Scanner Modal (Camera & Simulated Scanner) */}
+      <BarcodeScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        onBarcodeDetected={handleBarcodeScanned}
+        products={products}
+      />
+
+      {/* Bill & Receipt Viewer Modal */}
+      <BillModal
+        transaction={viewingTx}
+        onClose={() => setViewingTx(null)}
+        initialFormat={viewingFormat}
       />
     </div>
   );

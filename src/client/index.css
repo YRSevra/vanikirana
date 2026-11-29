@@ -45,3 +45,47 @@
 .wave-bar-3 { animation: soundwave 0.7s ease-in-out infinite 0.15s; }
 .wave-bar-4 { animation: soundwave 1.0s ease-in-out infinite 0.3s; }
 .wave-bar-5 { animation: soundwave 0.85s ease-in-out infinite 0.2s; }
+
+/* Print Styles for A4 Invoice and 80mm Thermal Receipt */
+@media print {
+  body {
+    background-color: white !important;
+    color: black !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Hide background interface when printing modal bill */
+  header,
+  footer,
+  aside,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  /* Handle print margins and page size */
+  @page {
+    margin: 6mm;
+  }
+
+  #printable-a4-bill {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 auto !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  #printable-thermal-bill {
+    display: block !important;
+    width: 76mm !important;
+    max-width: 80mm !important;
+    margin: 0 auto !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    page-break-inside: avoid;
+  }
+}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Store, History, Package, Globe, Users, PlusCircle } from 'lucide-react';
+import { Store, History, Package, Globe, Users, PlusCircle, Barcode } from 'lucide-react';
 import { SupportedLanguage } from '../lib/speechRecognition';
 import { CustomerSession } from '../../shared/session';
 
@@ -8,6 +8,7 @@ interface HeaderProps {
   onLanguageChange: (lang: SupportedLanguage) => void;
   onOpenHistory: () => void;
   onOpenInventory: () => void;
+  onOpenScanner: () => void;
   historyCount: number;
   sessions: CustomerSession[];
   activeSessionId: string;
@@ -20,6 +21,7 @@ export const Header: React.FC<HeaderProps> = ({
   onLanguageChange,
   onOpenHistory,
   onOpenInventory,
+  onOpenScanner,
   historyCount,
   sessions,
   activeSessionId,
@@ -65,6 +67,16 @@ export const Header: React.FC<HeaderProps> = ({
               <option value="en-IN" className="text-gray-900">🇬🇧 English (India)</option>
             </select>
           </div>
+
+          {/* Barcode Scanner Button */}
+          <button
+            onClick={onOpenScanner}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-400/40 text-xs sm:text-sm font-semibold transition shadow-xs"
+            title="Scan barcode with camera or keyboard scanner"
+          >
+            <Barcode className="w-4 h-4 text-emerald-200" />
+            <span>Scan</span>
+          </button>
 
           {/* Inventory Drawer Button */}
           <button

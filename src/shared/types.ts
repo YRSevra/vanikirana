@@ -12,6 +12,9 @@ export interface Product {
   pricePaise: number; // Integer paise per baseUnit
   allowedUnits: Unit[];
   densityKgPerL?: number; // Optional density, e.g. 0.91 for oils
+  barcode?: string; // Optional EAN-13, UPC, or custom barcode
+  stockQtyMilli?: number; // Stock in integer milli-units (e.g. 50000 = 50 kg or 50 pkts)
+  lowStockThreshold?: number; // Low stock warning threshold in milli-units (e.g. 10000 = 10 units)
 }
 
 export interface ParsedLine {

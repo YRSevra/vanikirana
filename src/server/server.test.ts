@@ -61,6 +61,75 @@ describe('VaniKirana Backend API Integration Tests', () => {
     });
   });
 
+  describe('GET /api/products/barcode/:barcode', () => {
+    it('looks up product by barcode successfully', async () => {
+      const res = await dispatch({
+        method: 'GET',
+        url: '/api/products/barcode/8901058852274',
+      });
+
+      expect(res.statusCode).toBe(200);
+      const prod = JSON.parse(res._getData());
+      expect(prod.id).toBe('p-maggi');
+      expect(prod.name).toBe('Maggi');
+      expect(prod.barcode).toBe('8901058852274');
+    });
+
+    it('returns 404 for non-existent barcode', async () => {
+      const res = await dispatch({
+        method: 'GET',
+        url: '/api/products/barcode/9999999999999',
+      });
+
+      expect(res.statusCode).toBe(404);
+      const data = JSON.parse(res._getData());
+      expect(data.error).toBe('Product not found');
+    });
+  });
+
+  describe('POST & DELETE /api/products (Inventory CRUD)', () => {
+    it('creates a new product and then deletes it', async () => {
+      const createRes = await dispatch({
+        method: 'POST',
+        url: '/api/products',
+        body: {
+          name: 'Kurkure Chilli Chatka',
+          baseUnit: 'packet',
+          pricePaise: 2000,
+          barcode: '8901491101888',
+          stockQtyMilli: 45000,
+        },
+      });
+
+      expect(createRes.statusCode).toBe(201);
+      const created = JSON.parse(createRes._getData());
+      expect(created.name).toBe('Kurkure Chilli Chatka');
+      expect(created.barcode).toBe('8901491101888');
+      expect(created.pricePaise).toBe(2000);
+
+      // Verify barcode lookup works for new product
+      const lookupRes = await dispatch({
+        method: 'GET',
+        url: '/api/products/barcode/8901491101888',
+      });
+      expect(lookupRes.statusCode).toBe(200);
+
+      // Delete the product
+      const deleteRes = await dispatch({
+        method: 'DELETE',
+        url: `/api/products/${created.id}`,
+      });
+      expect(deleteRes.statusCode).toBe(200);
+
+      // Verify it is gone
+      const verifyRes = await dispatch({
+        method: 'GET',
+        url: `/api/products/barcode/8901491101888`,
+      });
+      expect(verifyRes.statusCode).toBe(404);
+    });
+  });
+
   describe('PUT /api/products/:id', () => {
     it('updates product price with valid integer paise', async () => {
       const res = await dispatch({
@@ -169,6 +238,29 @@ describe('VaniKirana Backend API Integration Tests', () => {
       expect(data.transaction.totalPaise).toBe(8400);
     });
 
+    it('automatically reduces product inventory stock after checkout', async () => {
+      // Check initial stock for Parle-G (60000 milli = 60 packets)
+      const initRes = await dispatch({ method: 'GET', url: '/api/products/barcode/8901719101031' });
+      const initProd = JSON.parse(initRes._getData());
+      const initialStock = initProd.stockQtyMilli;
+
+      // Checkout 3 packets of Parle-G (3000 milli)
+      await dispatch({
+        method: 'POST',
+        url: '/api/transactions',
+        body: {
+          transcript: '3 packet parle-g',
+          language: 'hi',
+          lines: [{ productId: 'p-parle-g', qtyMilli: 3000, unit: 'packet' }],
+        },
+      });
+
+      // Verify stock was reduced by 3000 milli
+      const postRes = await dispatch({ method: 'GET', url: '/api/products/barcode/8901719101031' });
+      const postProd = JSON.parse(postRes._getData());
+      expect(postProd.stockQtyMilli).toBe(initialStock - 3000);
+    });
+
     it('rejects transaction with invalid productId with HTTP 400', async () => {
       const res = await dispatch({
         method: 'POST',
@@ -251,6 +343,57 @@ describe('VaniKirana Backend API Integration Tests', () => {
       expect(list.length).toBe(2);
       expect(list[0].transcript).toBe('Order 2');
       expect(list[1].transcript).toBe('Order 1');
+    });
+
+    it('retrieves single transaction by ID with lines and details', async () => {
+      const createRes = await dispatch({
+        method: 'POST',
+        url: '/api/transactions',
+        body: {
+          transcript: 'Aata bill',
+          language: 'hi',
+          lines: [{ productId: 'p-aata', qtyMilli: 2000, unit: 'kg' }],
+        },
+      });
+
+      const txId = JSON.parse(createRes._getData()).transaction.id;
+      const res = await dispatch({
+        method: 'GET',
+        url: `/api/transactions/${txId}`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      const data = JSON.parse(res._getData());
+      expect(data.id).toBe(txId);
+      expect(data.lines[0].productId).toBe('p-aata');
+      expect(data.totalPaise).toBe(8400);
+    });
+
+    it('returns downloadable PDF document with valid PDF-1.4 header', async () => {
+      const createRes = await dispatch({
+        method: 'POST',
+        url: '/api/transactions',
+        body: {
+          transcript: 'PDF bill test',
+          language: 'hi',
+          lines: [{ productId: 'p-maggi', qtyMilli: 2000, unit: 'packet' }],
+        },
+      });
+
+      const txId = JSON.parse(createRes._getData()).transaction.id;
+      const res = await dispatch({
+        method: 'GET',
+        url: `/api/transactions/${txId}/pdf`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res._getHeaders()['content-type']).toBe('application/pdf');
+      expect(res._getHeaders()['content-disposition']).toContain(`VaniKirana_Bill_${txId}.pdf`);
+
+      const raw = res._getData();
+      const str = typeof raw === 'string' ? raw : raw.toString('binary');
+      expect(str.startsWith('%PDF-1.4')).toBe(true);
+      expect(str.includes('%%EOF')).toBe(true);
     });
   });
 });
