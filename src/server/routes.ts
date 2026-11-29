@@ -10,12 +10,21 @@ import {
   reduceProductStock,
   updateProductPrice,
   saveTransaction,
+  saveTransactionWithAtomicStockDeduction,
   getTransactions,
   getTransactionById,
+  createPurchase,
+  getPurchases,
+  createExpense,
+  getExpenses,
+  deleteExpense,
+  getStockMovements,
+  getReorderList,
+  getMonthlyAnalytics,
 } from './db';
 import { roundHalfUpPaise } from '../shared/billing';
 import { parseOrder } from '../shared/parser';
-import { BillLine, Product } from '../shared/types';
+import { BillLine, Product, ExpenseCategory } from '../shared/types';
 import { generateInvoicePdf } from '../shared/pdf';
 
 export function createRouter(db: Database.Database): Router {
@@ -56,7 +65,22 @@ export function createRouter(db: Database.Database): Router {
   // POST /api/products (Add new product)
   router.post('/products', (req: Request, res: Response) => {
     try {
-      const { name, baseUnit, pricePaise, allowedUnits, barcode, stockQtyMilli, lowStockThreshold, aliases, densityKgPerL } = req.body;
+      const {
+        name,
+        baseUnit,
+        pricePaise,
+        purchasePricePaise,
+        category,
+        allowedUnits,
+        barcode,
+        stockQtyMilli,
+        lowStockThreshold,
+        supplierName,
+        lastPurchaseDate,
+        aliases,
+        densityKgPerL,
+      } = req.body;
+
       if (!name || typeof name !== 'string') {
         return res.status(400).json({ error: 'Invalid name', message: 'Product name is required' });
       }
@@ -71,11 +95,15 @@ export function createRouter(db: Database.Database): Router {
         aliases: aliases || [name.toLowerCase()],
         baseUnit: baseUnit || 'packet',
         pricePaise,
+        purchasePricePaise: typeof purchasePricePaise === 'number' ? purchasePricePaise : Math.round(pricePaise * 0.8),
+        category: category || 'Grocery',
         allowedUnits: allowedUnits || [baseUnit || 'packet'],
         densityKgPerL,
         barcode: barcode ? String(barcode).trim() : undefined,
         stockQtyMilli: stockQtyMilli ?? 50000,
         lowStockThreshold: lowStockThreshold ?? 10000,
+        supplierName: supplierName ? String(supplierName).trim() : undefined,
+        lastPurchaseDate: lastPurchaseDate || undefined,
       });
 
       res.status(201).json(created);
@@ -84,10 +112,24 @@ export function createRouter(db: Database.Database): Router {
     }
   });
 
-  // PUT /api/products/:id (Update product details, price, or stock)
+  // PUT /api/products/:id (Update product details, prices, or stock)
   router.put('/products/:id', (req: Request, res: Response) => {
     const id = req.params.id as string;
-    const { pricePaise, stockQtyMilli, name, barcode, lowStockThreshold, allowedUnits, baseUnit, aliases } = req.body;
+    const {
+      pricePaise,
+      purchasePricePaise,
+      category,
+      stockQtyMilli,
+      name,
+      barcode,
+      lowStockThreshold,
+      allowedUnits,
+      baseUnit,
+      aliases,
+      supplierName,
+      lastPurchaseDate,
+      densityKgPerL,
+    } = req.body;
 
     if (pricePaise !== undefined && (typeof pricePaise !== 'number' || !Number.isInteger(pricePaise) || pricePaise < 0)) {
       return res.status(400).json({
@@ -96,9 +138,18 @@ export function createRouter(db: Database.Database): Router {
       });
     }
 
+    if (purchasePricePaise !== undefined && (typeof purchasePricePaise !== 'number' || !Number.isInteger(purchasePricePaise) || purchasePricePaise < 0)) {
+      return res.status(400).json({
+        error: 'Invalid purchasePricePaise',
+        message: 'purchasePricePaise must be a non-negative integer representing paise',
+      });
+    }
+
     try {
       const updated = updateProduct(db, id, {
         ...(pricePaise !== undefined ? { pricePaise } : {}),
+        ...(purchasePricePaise !== undefined ? { purchasePricePaise } : {}),
+        ...(category !== undefined ? { category } : {}),
         ...(stockQtyMilli !== undefined ? { stockQtyMilli } : {}),
         ...(name !== undefined ? { name } : {}),
         ...(barcode !== undefined ? { barcode } : {}),
@@ -106,6 +157,9 @@ export function createRouter(db: Database.Database): Router {
         ...(allowedUnits !== undefined ? { allowedUnits } : {}),
         ...(baseUnit !== undefined ? { baseUnit } : {}),
         ...(aliases !== undefined ? { aliases } : {}),
+        ...(supplierName !== undefined ? { supplierName } : {}),
+        ...(lastPurchaseDate !== undefined ? { lastPurchaseDate } : {}),
+        ...(densityKgPerL !== undefined ? { densityKgPerL } : {}),
       });
 
       if (!updated) {
@@ -131,9 +185,9 @@ export function createRouter(db: Database.Database): Router {
     }
   });
 
-  // POST /api/transactions
+  // POST /api/transactions (Atomic bill save & inventory stock reduction)
   router.post('/transactions', (req: Request, res: Response) => {
-    const { lines, language, transcript } = req.body;
+    const { lines, language, transcript, id: requestedId, allowNegative } = req.body;
 
     // Basic body validations
     if (!Array.isArray(lines) || lines.length === 0) {
@@ -211,24 +265,21 @@ export function createRouter(db: Database.Database): Router {
       serverTotalPaise += lineTotalPaise;
     }
 
-    const txId = `tx_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+    const txId = requestedId || `tx_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
 
     try {
-      const saved = saveTransaction(db, {
-        id: txId,
-        transcript,
-        language,
-        totalPaise: serverTotalPaise,
-        itemCount: verifiedLines.length,
-        lines: verifiedLines,
-      });
-
-      // Automatically reduce product inventory stock in SQLite
-      try {
-        reduceProductStock(db, verifiedLines);
-      } catch (stockErr) {
-        console.warn('[VaniKirana] Stock reduction warning:', stockErr);
-      }
+      const saved = saveTransactionWithAtomicStockDeduction(
+        db,
+        {
+          id: txId,
+          transcript,
+          language,
+          totalPaise: serverTotalPaise,
+          itemCount: verifiedLines.length,
+          lines: verifiedLines,
+        },
+        { allowNegative: Boolean(allowNegative) }
+      );
 
       res.status(201).json({
         ok: true,
@@ -238,6 +289,9 @@ export function createRouter(db: Database.Database): Router {
         },
       });
     } catch (err: any) {
+      if (err.message && err.message.includes('Duplicate transaction')) {
+        return res.status(409).json({ error: 'Duplicate transaction', message: err.message });
+      }
       res.status(500).json({ error: 'Failed to save transaction', message: err.message });
     }
   });
@@ -245,7 +299,7 @@ export function createRouter(db: Database.Database): Router {
   // GET /api/transactions
   router.get('/transactions', (req: Request, res: Response) => {
     try {
-      const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 20;
+      const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 50;
       const transactions = getTransactions(db, limit);
       res.json(transactions);
     } catch (err: any) {
@@ -289,6 +343,208 @@ export function createRouter(db: Database.Database): Router {
       res.send(Buffer.from(pdfBytes));
     } catch (err: any) {
       res.status(500).json({ error: 'Failed to generate PDF', message: err.message });
+    }
+  });
+
+  // POST /api/purchases (Record new goods received & increase inventory)
+  router.post('/purchases', (req: Request, res: Response) => {
+    try {
+      const { productId, qtyMilli, unit, purchasePricePaise, supplierName, purchaseDate, notes } = req.body;
+
+      if (!productId || typeof productId !== 'string') {
+        return res.status(400).json({ error: 'Invalid productId', message: 'productId is required' });
+      }
+
+      const qty = Number(qtyMilli);
+      if (!Number.isInteger(qty) || qty <= 0) {
+        return res.status(400).json({ error: 'Invalid quantity', message: 'qtyMilli must be a positive integer' });
+      }
+
+      const price = Number(purchasePricePaise);
+      if (!Number.isInteger(price) || price < 0) {
+        return res.status(400).json({ error: 'Invalid price', message: 'purchasePricePaise must be a non-negative integer' });
+      }
+
+      const purchase = createPurchase(db, {
+        productId,
+        qtyMilli: qty,
+        unit: unit || 'packet',
+        purchasePricePaise: price,
+        supplierName,
+        purchaseDate: purchaseDate || new Date().toISOString().substring(0, 10),
+        notes,
+      });
+
+      res.status(201).json({ ok: true, purchase });
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to record purchase', message: err.message });
+    }
+  });
+
+  // GET /api/purchases
+  router.get('/purchases', (req: Request, res: Response) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 100;
+      const month = req.query.month as string | undefined;
+      const productId = req.query.productId as string | undefined;
+
+      const purchases = getPurchases(db, { limit, month, productId });
+      res.json(purchases);
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to retrieve purchases', message: err.message });
+    }
+  });
+
+  // POST /api/expenses (Record shop operating expense)
+  router.post('/expenses', (req: Request, res: Response) => {
+    try {
+      const { amountPaise, category, expenseDate, description, paymentMethod } = req.body;
+
+      const amount = Number(amountPaise);
+      if (!Number.isInteger(amount) || amount <= 0) {
+        return res.status(400).json({ error: 'Invalid amount', message: 'amountPaise must be a positive integer' });
+      }
+
+      const validCategories: ExpenseCategory[] = [
+        'rent',
+        'salary',
+        'electricity',
+        'transport',
+        'internet_mobile',
+        'packaging',
+        'maintenance',
+        'other',
+      ];
+      if (!validCategories.includes(category)) {
+        return res.status(400).json({ error: 'Invalid category', message: `Category must be one of: ${validCategories.join(', ')}` });
+      }
+
+      if (!description || typeof description !== 'string' || !description.trim()) {
+        return res.status(400).json({ error: 'Invalid description', message: 'Expense description is required' });
+      }
+
+      const expense = createExpense(db, {
+        amountPaise: amount,
+        category,
+        expenseDate: expenseDate || new Date().toISOString().substring(0, 10),
+        description,
+        paymentMethod: paymentMethod || 'cash',
+      });
+
+      res.status(201).json({ ok: true, expense });
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to record expense', message: err.message });
+    }
+  });
+
+  // GET /api/expenses
+  router.get('/expenses', (req: Request, res: Response) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 100;
+      const month = req.query.month as string | undefined;
+      const category = req.query.category as string | undefined;
+
+      const expenses = getExpenses(db, { limit, month, category });
+      res.json(expenses);
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to retrieve expenses', message: err.message });
+    }
+  });
+
+  // DELETE /api/expenses/:id
+  router.delete('/expenses/:id', (req: Request, res: Response) => {
+    try {
+      const id = req.params.id as string;
+      const deleted = deleteExpense(db, id);
+      if (!deleted) {
+        return res.status(404).json({ error: 'Expense not found', message: `No expense with id '${id}'` });
+      }
+      res.json({ ok: true, id });
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to delete expense', message: err.message });
+    }
+  });
+
+  // GET /api/inventory/reorder (Smart low-stock replenishment reorder list)
+  router.get('/inventory/reorder', (_req: Request, res: Response) => {
+    try {
+      const reorderList = getReorderList(db);
+      res.json(reorderList);
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to retrieve reorder list', message: err.message });
+    }
+  });
+
+  // GET /api/inventory/movements (Stock movement audit trail)
+  router.get('/inventory/movements', (req: Request, res: Response) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 100;
+      const productId = req.query.productId as string | undefined;
+      const movements = getStockMovements(db, { limit, productId });
+      res.json(movements);
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to retrieve stock movements', message: err.message });
+    }
+  });
+
+  // GET /api/analytics/monthly (Monthly P&L, COGS, Sales, Expenses, Inventory Value)
+  router.get('/analytics/monthly', (req: Request, res: Response) => {
+    try {
+      const month = (req.query.month as string) || new Date().toISOString().substring(0, 7);
+      const analytics = getMonthlyAnalytics(db, month);
+      res.json(analytics);
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to calculate analytics', message: err.message });
+    }
+  });
+
+  // GET /api/reports/export-csv (Export sales, inventory, expenses, profit-loss)
+  router.get('/reports/export-csv', (req: Request, res: Response) => {
+    try {
+      const type = (req.query.type as string) || 'sales';
+      const month = (req.query.month as string) || new Date().toISOString().substring(0, 7);
+
+      let csv = '';
+      let filename = `VaniKirana_${type}_${month}.csv`;
+
+      if (type === 'sales') {
+        const txs = getTransactions(db, 500).filter((t) => t.createdAt.startsWith(month));
+        csv = 'Transaction ID,Date & Time,Item Count,Total Amount (₹),Items\n';
+        for (const t of txs) {
+          const itemSummary = t.lines.map((l: any) => `${l.name} (${l.qtyMilli / 1000} ${l.unit})`).join('; ');
+          csv += `"${t.id}","${t.createdAt}",${t.itemCount},${(t.totalPaise / 100).toFixed(2)},"${itemSummary.replace(/"/g, '""')}"\n`;
+        }
+      } else if (type === 'inventory') {
+        const products = getAllProducts(db);
+        csv = 'Product ID,Name,Category,Barcode,Base Unit,Selling Price (₹),Purchase Price (₹),Stock Quantity,Min Threshold,Supplier\n';
+        for (const p of products) {
+          csv += `"${p.id}","${p.name.replace(/"/g, '""')}","${p.category || 'Grocery'}","${p.barcode || ''}","${p.baseUnit}",${(p.pricePaise / 100).toFixed(2)},${((p.purchasePricePaise || 0) / 100).toFixed(2)},${(p.stockQtyMilli ?? 0) / 1000},${(p.lowStockThreshold ?? 0) / 1000},"${(p.supplierName || '').replace(/"/g, '""')}"\n`;
+        }
+      } else if (type === 'expenses') {
+        const expenses = getExpenses(db, { month, limit: 500 });
+        csv = 'Expense ID,Date,Category,Description,Payment Method,Amount (₹)\n';
+        for (const e of expenses) {
+          csv += `"${e.id}","${e.expenseDate}","${e.category}","${e.description.replace(/"/g, '""')}","${e.paymentMethod}",${(e.amountPaise / 100).toFixed(2)}\n`;
+        }
+      } else if (type === 'profit-loss') {
+        const analytics = getMonthlyAnalytics(db, month);
+        csv = 'Metric,Value (₹),Notes\n';
+        csv += `Period,${analytics.period},\n`;
+        csv += `Total Sales Revenue,${(analytics.salesRevenuePaise / 100).toFixed(2)},Gross billing revenue\n`;
+        csv += `Cost of Goods Sold (COGS),${(analytics.cogsPaise / 100).toFixed(2)},Product purchase cost basis\n`;
+        csv += `Gross Profit,${(analytics.grossProfitPaise / 100).toFixed(2)},Sales Revenue - COGS\n`;
+        csv += `Total Operating Expenses,${(analytics.operatingExpensesPaise / 100).toFixed(2)},Rent, salary, electricity, etc.\n`;
+        csv += `Net Profit,${(analytics.netProfitPaise / 100).toFixed(2)},Gross Profit - Operating Expenses\n`;
+        csv += `Total Purchases This Month,${(analytics.purchaseValuePaise / 100).toFixed(2)},New inventory purchased\n`;
+        csv += `Current Inventory Asset Value,${(analytics.inventoryValuePaise / 100).toFixed(2)},Current stock valuation\n`;
+        csv += `Total Transactions,${analytics.transactionCount},Bills completed\n`;
+      }
+
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.send(csv);
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to export CSV', message: err.message });
     }
   });
 

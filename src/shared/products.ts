@@ -10,6 +10,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'kg',
     pricePaise: 4200, // ₹42/kg
+    purchasePricePaise: 3400, // ₹34/kg cost
+    category: 'Grains & Flours',
+    supplierName: 'Shree Ram Flour Mills',
+    lastPurchaseDate: '2026-11-20',
     allowedUnits: ['kg', 'g'],
     barcode: '8901725131015',
     stockQtyMilli: 50000,
@@ -25,6 +29,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'packet',
     pricePaise: 2000, // ₹20/packet
+    purchasePricePaise: 1650, // ₹16.50/pkt cost
+    category: 'Snacks & Biscuits',
+    supplierName: 'Britannia Agencies',
+    lastPurchaseDate: '2026-11-22',
     allowedUnits: ['packet', 'pcs'],
     barcode: '8901063012212',
     stockQtyMilli: 40000,
@@ -40,6 +48,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'packet',
     pricePaise: 1000, // ₹10/packet
+    purchasePricePaise: 820, // ₹8.20/pkt cost
+    category: 'Snacks & Biscuits',
+    supplierName: 'Parle Products Distributor',
+    lastPurchaseDate: '2026-11-24',
     allowedUnits: ['packet', 'pcs'],
     barcode: '8901719101031',
     stockQtyMilli: 60000,
@@ -55,6 +67,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'kg',
     pricePaise: 16000, // ₹160/kg
+    purchasePricePaise: 13800, // ₹138/kg cost
+    category: 'Edible Oils',
+    supplierName: 'Fortune Agro Industries',
+    lastPurchaseDate: '2026-11-18',
     allowedUnits: ['kg', 'g', 'l', 'ml'],
     densityKgPerL: 0.91,
     barcode: '8901234001004',
@@ -72,6 +88,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'kg',
     pricePaise: 19000, // ₹190/kg
+    purchasePricePaise: 16500, // ₹165/kg cost
+    category: 'Edible Oils',
+    supplierName: 'Gujarat Agro Oil Mill',
+    lastPurchaseDate: '2026-11-19',
     allowedUnits: ['kg', 'g', 'l', 'ml'],
     densityKgPerL: 0.91,
     barcode: '8901234001005',
@@ -88,6 +108,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'kg',
     pricePaise: 17500, // ₹175/kg
+    purchasePricePaise: 15000, // ₹150/kg cost
+    category: 'Edible Oils',
+    supplierName: 'Engine Mustard Oil Depo',
+    lastPurchaseDate: '2026-11-15',
     allowedUnits: ['kg', 'g', 'l', 'ml'],
     densityKgPerL: 0.91,
     barcode: '8901234001006',
@@ -104,6 +128,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'kg',
     pricePaise: 4500, // ₹45/kg
+    purchasePricePaise: 3800, // ₹38/kg cost
+    category: 'Grocery & Staples',
+    supplierName: 'Mahalaxmi Sugar Traders',
+    lastPurchaseDate: '2026-11-21',
     allowedUnits: ['kg', 'g'],
     barcode: '8901234567890',
     stockQtyMilli: 50000,
@@ -119,6 +147,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'kg',
     pricePaise: 40000, // ₹400/kg
+    purchasePricePaise: 32000, // ₹320/kg cost
+    category: 'Beverages',
+    supplierName: 'Wagh Bakri Tea Depot',
+    lastPurchaseDate: '2026-11-10',
     allowedUnits: ['kg', 'g'],
     barcode: '8901234001008',
     stockQtyMilli: 20000,
@@ -134,6 +166,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'kg',
     pricePaise: 6000, // ₹60/kg
+    purchasePricePaise: 4800, // ₹48/kg cost
+    category: 'Grocery & Staples',
+    supplierName: 'India Gate Rice Traders',
+    lastPurchaseDate: '2026-11-14',
     allowedUnits: ['kg', 'g'],
     barcode: '8901234001009',
     stockQtyMilli: 50000,
@@ -149,6 +185,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'packet',
     pricePaise: 1400, // ₹14/packet
+    purchasePricePaise: 1140, // ₹11.40/pkt cost
+    category: 'Snacks & Biscuits',
+    supplierName: 'Nestle India Distribution',
+    lastPurchaseDate: '2026-11-23',
     allowedUnits: ['packet', 'pcs'],
     barcode: '8901058852274',
     stockQtyMilli: 50000,
@@ -164,6 +204,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'pcs',
     pricePaise: 700, // ₹7/pc
+    purchasePricePaise: 550, // ₹5.50/pc cost
+    category: 'Dairy & Eggs',
+    supplierName: 'Venkateshwara Poultry Farm',
+    lastPurchaseDate: '2026-11-28',
     allowedUnits: ['pcs', 'dozen'],
     barcode: '8901234001011',
     stockQtyMilli: 60000,
@@ -179,6 +223,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'l',
     pricePaise: 5600, // ₹56/l
+    purchasePricePaise: 4900, // ₹49/l cost
+    category: 'Dairy & Eggs',
+    supplierName: 'Amul Dairy Centre',
+    lastPurchaseDate: '2026-11-29',
     allowedUnits: ['l', 'ml'],
     barcode: '8901262010051',
     stockQtyMilli: 30000,
@@ -194,6 +242,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'kg',
     pricePaise: 16000, // ₹160/kg
+    purchasePricePaise: 13200, // ₹132/kg cost
+    category: 'Pulses & Dal',
+    supplierName: 'Mahuva Grain Merchants',
+    lastPurchaseDate: '2026-11-16',
     allowedUnits: ['kg', 'g'],
     barcode: '8901234001013',
     stockQtyMilli: 25000,
@@ -209,6 +261,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'kg',
     pricePaise: 12000, // ₹120/kg
+    purchasePricePaise: 9800, // ₹98/kg cost
+    category: 'Pulses & Dal',
+    supplierName: 'Mahuva Grain Merchants',
+    lastPurchaseDate: '2026-11-16',
     allowedUnits: ['kg', 'g'],
     barcode: '8901234001015',
     stockQtyMilli: 20000,
@@ -224,6 +280,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'kg',
     pricePaise: 9000, // ₹90/kg
+    purchasePricePaise: 7400, // ₹74/kg cost
+    category: 'Pulses & Dal',
+    supplierName: 'Mahuva Grain Merchants',
+    lastPurchaseDate: '2026-11-16',
     allowedUnits: ['kg', 'g'],
     barcode: '8901234001016',
     stockQtyMilli: 25000,
@@ -239,6 +299,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'kg',
     pricePaise: 8000, // ₹80/kg
+    purchasePricePaise: 6500, // ₹65/kg cost
+    category: 'Grains & Flours',
+    supplierName: 'Shree Ram Flour Mills',
+    lastPurchaseDate: '2026-11-20',
     allowedUnits: ['kg', 'g'],
     barcode: '8901234001014',
     stockQtyMilli: 30000,
@@ -254,6 +318,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'kg',
     pricePaise: 2500, // ₹25/kg
+    purchasePricePaise: 2050, // ₹20.50/kg cost
+    category: 'Grocery & Staples',
+    supplierName: 'Tata Consumer Products',
+    lastPurchaseDate: '2026-11-25',
     allowedUnits: ['kg', 'g', 'packet'],
     barcode: '8904043901004',
     stockQtyMilli: 50000,
@@ -269,6 +337,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'kg',
     pricePaise: 26000, // ₹260/kg
+    purchasePricePaise: 21000, // ₹210/kg cost
+    category: 'Spices & Masala',
+    supplierName: 'Everest Spices Agency',
+    lastPurchaseDate: '2026-11-12',
     allowedUnits: ['kg', 'g', 'packet'],
     barcode: '8901234001019',
     stockQtyMilli: 15000,
@@ -284,6 +356,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'kg',
     pricePaise: 32000, // ₹320/kg
+    purchasePricePaise: 26000, // ₹260/kg cost
+    category: 'Spices & Masala',
+    supplierName: 'Everest Spices Agency',
+    lastPurchaseDate: '2026-11-12',
     allowedUnits: ['kg', 'g', 'packet'],
     barcode: '8901234001020',
     stockQtyMilli: 15000,
@@ -299,6 +375,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'kg',
     pricePaise: 28000, // ₹280/kg
+    purchasePricePaise: 22500, // ₹225/kg cost
+    category: 'Spices & Masala',
+    supplierName: 'Everest Spices Agency',
+    lastPurchaseDate: '2026-11-12',
     allowedUnits: ['kg', 'g', 'packet'],
     barcode: '8901234001021',
     stockQtyMilli: 15000,
@@ -314,6 +394,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'kg',
     pricePaise: 5000, // ₹50/kg
+    purchasePricePaise: 4000, // ₹40/kg cost
+    category: 'Grocery & Staples',
+    supplierName: 'Madhya Pradesh Poha Mills',
+    lastPurchaseDate: '2026-11-18',
     allowedUnits: ['kg', 'g'],
     barcode: '8901234001023',
     stockQtyMilli: 25000,
@@ -329,6 +413,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'kg',
     pricePaise: 4500, // ₹45/kg
+    purchasePricePaise: 3600, // ₹36/kg cost
+    category: 'Grains & Flours',
+    supplierName: 'Shree Ram Flour Mills',
+    lastPurchaseDate: '2026-11-20',
     allowedUnits: ['kg', 'g'],
     barcode: '8901234001024',
     stockQtyMilli: 25000,
@@ -344,6 +432,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'pcs',
     pricePaise: 3500, // ₹35/pc
+    purchasePricePaise: 2850, // ₹28.50/pc cost
+    category: 'Personal Care',
+    supplierName: 'Hindustan Unilever Distributor',
+    lastPurchaseDate: '2026-11-22',
     allowedUnits: ['pcs'],
     barcode: '8901396316128',
     stockQtyMilli: 40000,
@@ -359,6 +451,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'kg',
     pricePaise: 14000, // ₹140/kg
+    purchasePricePaise: 11500, // ₹115/kg cost
+    category: 'Cleaning & Household',
+    supplierName: 'Nirma & Ghadi Wholesalers',
+    lastPurchaseDate: '2026-11-19',
     allowedUnits: ['kg', 'g', 'packet'],
     barcode: '8901030383840',
     stockQtyMilli: 30000,
@@ -374,6 +470,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'pcs',
     pricePaise: 5500, // ₹55/pc
+    purchasePricePaise: 4400, // ₹44/pc cost
+    category: 'Personal Care',
+    supplierName: 'Colgate-Palmolive Distribution',
+    lastPurchaseDate: '2026-11-22',
     allowedUnits: ['pcs'],
     barcode: '8901314010527',
     stockQtyMilli: 30000,
@@ -389,6 +489,10 @@ export const SEED_PRODUCTS: Product[] = [
     ],
     baseUnit: 'kg',
     pricePaise: 65000, // ₹650/kg
+    purchasePricePaise: 56000, // ₹560/kg cost
+    category: 'Dairy & Eggs',
+    supplierName: 'Amul Dairy Centre',
+    lastPurchaseDate: '2026-11-26',
     allowedUnits: ['kg', 'g', 'l', 'ml'],
     densityKgPerL: 0.90,
     barcode: '8901234001028',

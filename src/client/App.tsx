@@ -1,11 +1,15 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Header } from './components/Header';
+import { Header, ActiveTab } from './components/Header';
 import { MicPanel } from './components/MicPanel';
 import { Transcript } from './components/Transcript';
 import { BillTable } from './components/BillTable';
 import { TotalBar } from './components/TotalBar';
 import { HistoryDrawer, StoredTx } from './components/HistoryDrawer';
 import { InventoryDrawer } from './components/InventoryDrawer';
+import { PurchasesView } from './components/PurchasesView';
+import { ExpensesView } from './components/ExpensesView';
+import { ReorderListView } from './components/ReorderListView';
+import { AnalyticsView } from './components/AnalyticsView';
 import { BillModal } from './components/BillModal';
 import { BarcodeScannerModal } from './components/BarcodeScannerModal';
 import { VoiceRecognitionController, SupportedLanguage } from './lib/speechRecognition';
@@ -20,6 +24,7 @@ import {
   updateProduct as apiUpdateProduct,
   deleteProduct as apiDeleteProduct,
   fetchProductByBarcode,
+  fetchReorderList,
 } from './lib/api';
 import { SEED_PRODUCTS } from '../shared/products';
 import { parseOrder } from '../shared/parser';
@@ -44,6 +49,11 @@ export const App: React.FC = () => {
   const [language, setLanguage] = useState<SupportedLanguage>('hi-IN');
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
+
+  // Active View Tab Navigation
+  const [activeTab, setActiveTab] = useState<ActiveTab>('billing');
+  const [reorderCount, setReorderCount] = useState<number>(0);
+  const [prefilledPurchase, setPrefilledPurchase] = useState<{ productId?: string; qtyMilli?: number }>({});
 
   // Multi-Customer Billing Sessions
   const [sessions, setSessions] = useState<CustomerSession[]>([createCustomerSession(1)]);
@@ -83,9 +93,13 @@ export const App: React.FC = () => {
 
     loadHistory();
 
-    // Check for demo URL parameter e.g. ?order=golden or ?order=ambiguous
+    // Check for demo URL parameter e.g. ?order=golden or ?tab=inventory
     try {
       const urlParams = new URLSearchParams(window.location.search);
+      const tabParam = urlParams.get('tab') as ActiveTab | null;
+      if (tabParam && ['billing', 'inventory', 'purchases', 'expenses', 'reorder', 'analytics'].includes(tabParam)) {
+        setActiveTab(tabParam);
+      }
       const orderParam = urlParams.get('order');
       if (orderParam) {
         if (orderParam === 'golden') {
@@ -529,22 +543,25 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF8F3] text-gray-900">
-      {/* Header with Multi-Customer Session Tabs */}
+      {/* Header with Multi-Customer Session Tabs & Business Module Navigation */}
       <Header
         language={language}
         onLanguageChange={handleLanguageChange}
         onOpenHistory={() => setIsHistoryOpen(true)}
-        onOpenInventory={() => setIsInventoryOpen(true)}
+        onOpenInventory={() => setActiveTab('inventory')}
         onOpenScanner={() => setIsScannerOpen(true)}
         historyCount={transactions.length}
         sessions={sessions}
         activeSessionId={activeSessionId}
         onSelectSession={handleSelectSession}
         onNewCustomer={handleStartNewCustomer}
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        reorderCount={reorderCount}
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
         {/* Success Banner with Immediate Print / View Actions */}
         {successBanner && (
           <div className="p-3.5 sm:p-4 bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm animate-fade-in">
@@ -588,64 +605,121 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {/* Voice Input Mic Panel with Pause/Resume, Hold, New Customer */}
-        <MicPanel
-          isListening={isListening}
-          onToggleListening={handleToggleListening}
-          language={language}
-          errorMessage={errorMessage}
-          onClearError={() => setErrorMessage(null)}
-          sessionState={activeSession.state}
-          customerNumber={activeSession.customerNumber}
-          onPauseListening={handlePauseListening}
-          onResumeListening={handleResumeListening}
-          onHoldOrder={handleHoldSession}
-          onStartNewCustomer={handleStartNewCustomer}
-          onCancelOrder={handleCancelOrder}
-        />
+        {/* Tab 1: Billing Counter (Default Core Workspace) */}
+        {activeTab === 'billing' && (
+          <>
+            {/* Voice Input Mic Panel with Pause/Resume, Hold, New Customer */}
+            <MicPanel
+              isListening={isListening}
+              onToggleListening={handleToggleListening}
+              language={language}
+              errorMessage={errorMessage}
+              onClearError={() => setErrorMessage(null)}
+              sessionState={activeSession.state}
+              customerNumber={activeSession.customerNumber}
+              onPauseListening={handlePauseListening}
+              onResumeListening={handleResumeListening}
+              onHoldOrder={handleHoldSession}
+              onStartNewCustomer={handleStartNewCustomer}
+              onCancelOrder={handleCancelOrder}
+            />
 
-        {/* Editable Transcript */}
-        <Transcript
-          transcript={transcript}
-          onChange={(val) => {
-            setTranscript(val);
-            voiceCtrlRef.current?.setAccumulatedTranscript(val);
-          }}
-          onParse={() => {
-            if (transcript.trim()) {
-              processInputIntent(transcript);
-            }
-          }}
-          onClear={() => {
-            setTranscript('');
-            voiceCtrlRef.current?.clearAccumulatedTranscript();
-            setSuccessBanner(null);
-          }}
-          isListening={isListening}
-        />
+            {/* Editable Transcript */}
+            <Transcript
+              transcript={transcript}
+              onChange={(val) => {
+                setTranscript(val);
+                voiceCtrlRef.current?.setAccumulatedTranscript(val);
+              }}
+              onParse={() => {
+                if (transcript.trim()) {
+                  processInputIntent(transcript);
+                }
+              }}
+              onClear={() => {
+                setTranscript('');
+                voiceCtrlRef.current?.clearAccumulatedTranscript();
+                setSuccessBanner(null);
+              }}
+              isListening={isListening}
+            />
 
-        {/* Itemized Bill Table */}
-        <BillTable
-          lines={activeSession.lines}
-          products={products}
-          onUpdateLine={handleUpdateLine}
-          onDeleteLine={handleDeleteLine}
-          onAddManualLine={handleAddManualLine}
-          onOpenScanner={() => setIsScannerOpen(true)}
-          customerNumber={activeSession.customerNumber}
-          sessionState={activeSession.state}
-          intentNotice={intentNotice}
-        />
+            {/* Itemized Bill Table */}
+            <BillTable
+              lines={activeSession.lines}
+              products={products}
+              onUpdateLine={handleUpdateLine}
+              onDeleteLine={handleDeleteLine}
+              onAddManualLine={handleAddManualLine}
+              onOpenScanner={() => setIsScannerOpen(true)}
+              customerNumber={activeSession.customerNumber}
+              sessionState={activeSession.state}
+              intentNotice={intentNotice}
+            />
 
-        {/* Total & Action Bar */}
-        <TotalBar
-          bill={bill}
-          onReadAloud={handleReadAloud}
-          onConfirmSave={handleConfirmSave}
-          isSaving={isSaving}
-          isSpeaking={isSpeaking}
-          unresolvedCount={unresolvedCount}
-        />
+            {/* Total & Action Bar */}
+            <TotalBar
+              bill={bill}
+              onReadAloud={handleReadAloud}
+              onConfirmSave={handleConfirmSave}
+              isSaving={isSaving}
+              isSpeaking={isSpeaking}
+              unresolvedCount={unresolvedCount}
+            />
+          </>
+        )}
+
+        {/* Tab 2: Smart Inventory & Price Catalog */}
+        {activeTab === 'inventory' && (
+          <div className="bg-white rounded-3xl p-5 sm:p-7 shadow-sm border border-gray-200">
+            <InventoryDrawer
+              isOpen={true}
+              isModal={false}
+              products={products}
+              onUpdatePrice={handleUpdatePrice}
+              onUpdateProduct={handleUpdateProduct}
+              onCreateProduct={handleCreateProduct}
+              onDeleteProduct={handleDeleteProduct}
+            />
+          </div>
+        )}
+
+        {/* Tab 3: New Stock / Purchases Entry */}
+        {activeTab === 'purchases' && (
+          <PurchasesView
+            products={products}
+            onStockUpdated={() => {
+              fetchProducts().then((data) => {
+                if (data && data.length > 0) setProducts(data);
+              });
+              fetchReorderList().then((items) => {
+                if (items) setReorderCount(items.length);
+              }).catch(() => {});
+            }}
+            initialProductId={prefilledPurchase.productId}
+            initialQtyMilli={prefilledPurchase.qtyMilli}
+          />
+        )}
+
+        {/* Tab 4: Expense Management */}
+        {activeTab === 'expenses' && (
+          <ExpensesView />
+        )}
+
+        {/* Tab 5: Smart Reorder List */}
+        {activeTab === 'reorder' && (
+          <ReorderListView
+            onQuickOrder={(productId, suggestedQtyMilli) => {
+              setPrefilledPurchase({ productId, qtyMilli: suggestedQtyMilli });
+              setActiveTab('purchases');
+            }}
+          />
+        )}
+
+        {/* Tab 6: Monthly Business Analytics & Reports */}
+        {activeTab === 'analytics' && (
+          <AnalyticsView />
+        )}
       </main>
 
       {/* Slide-over Drawers */}
