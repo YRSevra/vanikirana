@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-color: #FAF8F3;
+    color: #1F2937;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  }
+}
+
+/* Pulsing audio animation */
+@keyframes voice-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 20px rgba(16, 185, 129, 0);
+    transform: scale(1.05);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+    transform: scale(1);
+  }
+}
+
+.animate-voice-pulse {
+  animation: voice-pulse 1.8s infinite cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Audio wave bar animations */
+@keyframes soundwave {
+  0%, 100% {
+    height: 6px;
+  }
+  50% {
+    height: 24px;
+  }
+}
+
+.wave-bar-1 { animation: soundwave 0.8s ease-in-out infinite 0.1s; }
+.wave-bar-2 { animation: soundwave 0.9s ease-in-out infinite 0.25s; }
+.wave-bar-3 { animation: soundwave 0.7s ease-in-out infinite 0.15s; }
+.wave-bar-4 { animation: soundwave 1.0s ease-in-out infinite 0.3s; }
+.wave-bar-5 { animation: soundwave 0.85s ease-in-out infinite 0.2s; }
