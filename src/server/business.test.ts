@@ -258,35 +258,37 @@ describe('VaniKirana 2.0 — Business Management & Smart Inventory Tests', () =>
       expect(saltAfterSecond.stockQtyMilli).toBe(saltAfterFirst.stockQtyMilli);
     });
 
-    it('enforces stock bounds without going negative when allowNegative is false', () => {
+    it('strictly rejects overselling and rolls back transaction when allowNegative is false', () => {
       // Set egg stock to 2 pcs (2000 milli)
       db.prepare('UPDATE products SET stockQtyMilli = 2000 WHERE id = ?').run('p-eggs');
 
-      // Customer purchases 5 pcs (5000 milli)
-      saveTransactionWithAtomicStockDeduction(
-        db,
-        {
-          id: 'tx_insufficient_stock',
-          transcript: 'Paanch ande',
-          language: 'hi-IN',
-          totalPaise: 3500,
-          itemCount: 1,
-          lines: [
-            {
-              productId: 'p-eggs',
-              name: 'Eggs',
-              qtyMilli: 5000,
-              unit: 'pcs',
-              unitPricePaise: 700,
-              lineTotalPaise: 3500,
-            },
-          ],
-        },
-        { allowNegative: false }
-      );
+      // Customer purchases 5 pcs (5000 milli) - must throw and roll back
+      expect(() => {
+        saveTransactionWithAtomicStockDeduction(
+          db,
+          {
+            id: 'tx_insufficient_stock',
+            transcript: 'Paanch ande',
+            language: 'hi-IN',
+            totalPaise: 3500,
+            itemCount: 1,
+            lines: [
+              {
+                productId: 'p-eggs',
+                name: 'Eggs',
+                qtyMilli: 5000,
+                unit: 'pcs',
+                unitPricePaise: 700,
+                lineTotalPaise: 3500,
+              },
+            ],
+          },
+          { allowNegative: false }
+        );
+      }).toThrow(/Insufficient stock for Eggs: available 2 pcs, requested 5 pcs/);
 
       const eggsAfter = getProductById(db, 'p-eggs')!;
-      expect(eggsAfter.stockQtyMilli).toBe(0); // Capped at 0, does not corrupt with negative
+      expect(eggsAfter.stockQtyMilli).toBe(2000); // Stock unmodified because transaction rolled back
     });
   });
 

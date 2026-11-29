@@ -126,6 +126,7 @@ export interface BillLine {
   unit: Unit;
   unitPricePaise: number; // Integer paise per unit
   lineTotalPaise: number; // Integer paise (rounded half-up)
+  costPricePaise?: number; // Integer paise per unit for historical COGS snapshotting
 }
 
 export interface Bill {

@@ -4,14 +4,37 @@ import { DatabaseAdapter } from './db-adapter';
 import { SqliteDatabaseAdapter } from './db';
 import { roundHalfUpPaise } from '../shared/billing';
 import { parseOrder } from '../shared/parser';
-import { BillLine, ExpenseCategory } from '../shared/types';
+import { BillLine, ExpenseCategory, Unit } from '../shared/types';
 import { generateInvoicePdf } from '../shared/pdf';
+import { normalizeProductQuantity } from '../shared/units';
 
 export function createRouter(db: Database.Database | DatabaseAdapter): Router {
   const router = Router();
   const adapter: DatabaseAdapter = (db as any).kind
     ? (db as DatabaseAdapter)
     : new SqliteDatabaseAdapter(db as Database.Database);
+
+  // Store Access Guard Middleware (Phase 6: Security & Public Demo Guard)
+  const storeAccessCode = process.env.STORE_ACCESS_CODE;
+  if (!storeAccessCode) {
+    console.warn('[SECURITY WARNING] RUNNING IN OPEN DEMO MODE - MUTATIONS UNPROTECTED');
+  }
+
+  router.use((req: Request, res: Response, next) => {
+    if (storeAccessCode && ['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) {
+      const providedCode =
+        req.headers['x-store-access-code'] ||
+        req.query.access_code ||
+        (req.headers.authorization && req.headers.authorization.replace(/^Bearer\s+/i, ''));
+      if (providedCode !== storeAccessCode) {
+        return res.status(401).json({
+          error: 'Unauthorized',
+          message: 'Valid store access code required for mutating operations',
+        });
+      }
+    }
+    next();
+  });
 
   // Optional Maintenance Mode Middleware
   router.use((req: Request, res: Response, next) => {
@@ -248,16 +271,27 @@ export function createRouter(db: Database.Database | DatabaseAdapter): Router {
         });
       }
 
+      // Canonical server-side unit normalization before price calculation or stock deduction
+      const norm = normalizeProductQuantity(qtyMilli, unit, product);
+      if (norm.error) {
+        return res.status(400).json({
+          error: 'Invalid unit conversion',
+          message: `Line ${i + 1}: ${norm.error}`,
+        });
+      }
+
       // Calculate exact line total using database price with pure integer half-up rounding
       const unitPricePaise = product.pricePaise;
-      const lineTotalPaise = roundHalfUpPaise(qtyMilli, unitPricePaise);
+      const lineTotalPaise = roundHalfUpPaise(norm.baseQtyMilli, unitPricePaise);
+      const costPricePaise = product.purchasePricePaise ?? Math.round(product.pricePaise * 0.8);
 
       verifiedLines.push({
         productId: product.id,
         name: product.name,
-        qtyMilli,
-        unit,
+        qtyMilli: norm.baseQtyMilli,
+        unit: norm.baseUnit,
         unitPricePaise,
+        costPricePaise,
         lineTotalPaise,
       });
 
@@ -276,7 +310,7 @@ export function createRouter(db: Database.Database | DatabaseAdapter): Router {
           itemCount: verifiedLines.length,
           lines: verifiedLines,
         },
-        { allowNegative: Boolean(allowNegative) }
+        { allowNegative: false }
       );
 
       res.status(201).json({
@@ -287,6 +321,9 @@ export function createRouter(db: Database.Database | DatabaseAdapter): Router {
         },
       });
     } catch (err: any) {
+      if (err.message && err.message.includes('Insufficient stock')) {
+        return res.status(400).json({ error: 'Insufficient stock', message: err.message });
+      }
       if (err.message && err.message.includes('Duplicate transaction')) {
         return res.status(409).json({ error: 'Duplicate transaction', message: err.message });
       }
@@ -353,9 +390,27 @@ export function createRouter(db: Database.Database | DatabaseAdapter): Router {
         return res.status(400).json({ error: 'Invalid productId', message: 'productId is required' });
       }
 
+      const product = await adapter.getProductById(productId);
+      if (!product) {
+        return res.status(404).json({ error: 'Product not found', message: `Product '${productId}' not found` });
+      }
+
       const qty = Number(qtyMilli);
       if (!Number.isInteger(qty) || qty <= 0) {
         return res.status(400).json({ error: 'Invalid quantity', message: 'qtyMilli must be a positive integer' });
+      }
+
+      const requestedUnit: Unit = (unit as Unit) || product.baseUnit;
+      if (!product.allowedUnits.includes(requestedUnit)) {
+        return res.status(400).json({
+          error: 'Invalid unit',
+          message: `Unit '${requestedUnit}' is not allowed for product '${product.name}'`,
+        });
+      }
+
+      const norm = normalizeProductQuantity(qty, requestedUnit, product);
+      if (norm.error) {
+        return res.status(400).json({ error: 'Invalid unit conversion', message: norm.error });
       }
 
       const price = Number(purchasePricePaise);
@@ -365,8 +420,8 @@ export function createRouter(db: Database.Database | DatabaseAdapter): Router {
 
       const purchase = await adapter.createPurchase({
         productId,
-        qtyMilli: qty,
-        unit: unit || 'packet',
+        qtyMilli: norm.baseQtyMilli,
+        unit: norm.baseUnit,
         purchasePricePaise: price,
         supplierName,
         purchaseDate: purchaseDate || new Date().toISOString().substring(0, 10),
@@ -385,6 +440,13 @@ export function createRouter(db: Database.Database | DatabaseAdapter): Router {
       const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 100;
       const month = req.query.month as string | undefined;
       const productId = req.query.productId as string | undefined;
+
+      if (month && !/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month)) {
+        return res.status(400).json({
+          error: 'Invalid month format',
+          message: 'Month must be in YYYY-MM format (e.g. 2026-11)',
+        });
+      }
 
       const purchases = await adapter.getPurchases({ limit, month, productId });
       res.json(purchases);
@@ -489,6 +551,12 @@ export function createRouter(db: Database.Database | DatabaseAdapter): Router {
   router.get('/analytics/monthly', async (req: Request, res: Response) => {
     try {
       const month = (req.query.month as string) || new Date().toISOString().substring(0, 7);
+      if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month)) {
+        return res.status(400).json({
+          error: 'Invalid month format',
+          message: 'Month must be in YYYY-MM format (e.g. 2026-11)',
+        });
+      }
       const analytics = await adapter.getMonthlyAnalytics(month);
       res.json(analytics);
     } catch (err: any) {

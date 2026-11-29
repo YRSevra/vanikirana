@@ -158,15 +158,14 @@ export const BillTable: React.FC<BillTableProps> = ({
             Customer #{customerNumber} Bill ({lines.length} {lines.length === 1 ? 'item' : 'items'})
           </h2>
           <span
-            className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-              sessionState === 'ACTIVE'
-                ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                : sessionState === 'PAUSED'
+            className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${sessionState === 'ACTIVE'
+              ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+              : sessionState === 'PAUSED'
                 ? 'bg-amber-100 text-amber-800 border border-amber-200'
                 : sessionState === 'HELD'
-                ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                : 'bg-gray-100 text-gray-700'
-            }`}
+                  ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                  : 'bg-gray-100 text-gray-700'
+              }`}
           >
             {sessionState}
           </span>
@@ -195,11 +194,10 @@ export const BillTable: React.FC<BillTableProps> = ({
       {/* Dynamic Voice Intent Feedback Notice (e.g. "Removed: 2 kilo chini", or "Item not found in bill") */}
       {intentNotice && (
         <div
-          className={`mb-4 p-2.5 rounded-xl text-xs font-medium flex items-center gap-2 animate-fade-in ${
-            intentNotice.type === 'warning'
-              ? 'bg-amber-50 border border-amber-200 text-amber-900'
-              : 'bg-emerald-50 border border-emerald-200 text-emerald-900'
-          }`}
+          className={`mb-4 p-2.5 rounded-xl text-xs font-medium flex items-center gap-2 animate-fade-in ${intentNotice.type === 'warning'
+            ? 'bg-amber-50 border border-amber-200 text-amber-900'
+            : 'bg-emerald-50 border border-emerald-200 text-emerald-900'
+            }`}
         >
           {intentNotice.type === 'warning' ? (
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />

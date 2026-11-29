@@ -12,6 +12,7 @@ import {
   BillLine,
 } from '../shared/types';
 import { SEED_PRODUCTS } from '../shared/products';
+import { roundHalfUpPaise } from '../shared/billing';
 
 export interface StoredTransaction {
   id: string;
@@ -366,37 +367,25 @@ export function saveTransactionWithAtomicStockDeduction(
       const soldQty = line.qtyMilli;
 
       if (!options.allowNegative && beforeStock < soldQty) {
-        // Enforce stock bounds: if stock is insufficient and allowNegative is false, cap at 0
-        const afterStock = 0;
-        updateStockStmt.run(afterStock, line.productId);
-        const movId = `sm_sale_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-        insertMovementStmt.run(
-          movId,
-          prodRow.id,
-          prodRow.name,
-          -soldQty,
-          'sale',
-          tx.id,
-          beforeStock,
-          afterStock,
-          now
-        );
-      } else {
-        const afterStock = beforeStock - soldQty;
-        updateStockStmt.run(afterStock, line.productId);
-        const movId = `sm_sale_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-        insertMovementStmt.run(
-          movId,
-          prodRow.id,
-          prodRow.name,
-          -soldQty,
-          'sale',
-          tx.id,
-          beforeStock,
-          afterStock,
-          now
+        throw new Error(
+          `Insufficient stock for ${prodRow.name}: available ${beforeStock / 1000} ${prodRow.baseUnit}, requested ${soldQty / 1000} ${prodRow.baseUnit}`
         );
       }
+
+      const afterStock = beforeStock - soldQty;
+      updateStockStmt.run(afterStock, line.productId);
+      const movId = `sm_sale_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      insertMovementStmt.run(
+        movId,
+        prodRow.id,
+        prodRow.name,
+        -soldQty,
+        'sale',
+        tx.id,
+        beforeStock,
+        afterStock,
+        now
+      );
     }
 
     // 3. Save the transaction record permanently
@@ -491,18 +480,18 @@ export function createPurchase(
     const beforeStock = prod.stockQtyMilli ?? 0;
     const afterStock = beforeStock + data.qtyMilli;
 
-    // Calculate weighted average cost basis:
+    // Calculate weighted average cost basis using exact integer arithmetic:
     // Existing value = beforeStock * existingPurchasePrice
     // New purchase value = qtyMilli * purchasePricePaise
     const existingCost = prod.purchasePricePaise ?? Math.round(prod.pricePaise * 0.8);
     let weightedCostPaise = data.purchasePricePaise;
     if (beforeStock > 0 && afterStock > 0) {
-      const totalCostValue = (beforeStock * existingCost) + (data.qtyMilli * data.purchasePricePaise);
-      weightedCostPaise = Math.round(totalCostValue / afterStock);
+      const totalCostValue = (BigInt(beforeStock) * BigInt(existingCost)) + (BigInt(data.qtyMilli) * BigInt(data.purchasePricePaise));
+      weightedCostPaise = Number((totalCostValue + BigInt(afterStock) / 2n) / BigInt(afterStock));
     }
 
     const unit = (data.unit as any) || prod.baseUnit;
-    const totalCostPaise = Math.round((data.qtyMilli / 1000) * data.purchasePricePaise);
+    const totalCostPaise = roundHalfUpPaise(data.qtyMilli, data.purchasePricePaise);
     const now = new Date().toISOString();
     const purchaseId = `po_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
@@ -792,8 +781,8 @@ export function getMonthlyAnalytics(db: Database.Database, month: string): Month
     const lines: BillLine[] = JSON.parse(tx.lines);
 
     for (const line of lines) {
-      const costPerUnitPaise = productCostMap.get(line.productId) ?? Math.round(line.unitPricePaise * 0.8);
-      const lineCostPaise = Math.round((line.qtyMilli / 1000) * costPerUnitPaise);
+      const costPerUnitPaise = line.costPricePaise ?? productCostMap.get(line.productId) ?? Math.round(line.unitPricePaise * 0.8);
+      const lineCostPaise = roundHalfUpPaise(line.qtyMilli, costPerUnitPaise);
       cogsPaise += lineCostPaise;
 
       const lineProfit = line.lineTotalPaise - lineCostPaise;

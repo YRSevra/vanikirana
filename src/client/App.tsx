@@ -468,7 +468,7 @@ export const App: React.FC = () => {
         if (matched) {
           setProducts((prev) => (prev.some((p) => p.id === matched!.id) ? prev : [...prev, matched!]));
         }
-      } catch {}
+      } catch { }
     }
 
     if (matched) {
@@ -694,7 +694,7 @@ export const App: React.FC = () => {
               });
               fetchReorderList().then((items) => {
                 if (items) setReorderCount(items.length);
-              }).catch(() => {});
+              }).catch(() => { });
             }}
             initialProductId={prefilledPurchase.productId}
             initialQtyMilli={prefilledPurchase.qtyMilli}

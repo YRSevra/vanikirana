@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <title>VaniKirana 2.0 — Pitch Deck</title>
@@ -8,11 +9,13 @@
       size: A4 landscape;
       margin: 0;
     }
+
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
     }
+
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       color: #1e293b;
@@ -20,6 +23,7 @@
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
+
     .slide {
       width: 297mm;
       height: 210mm;
@@ -32,10 +36,12 @@
       justify-content: space-between;
       overflow: hidden;
     }
+
     .slide-header {
       border-bottom: 2px solid #e2e8f0;
       padding-bottom: 8mm;
     }
+
     .badge {
       display: inline-block;
       padding: 3px 10px;
@@ -49,34 +55,40 @@
       border: 1px solid #a7f3d0;
       margin-bottom: 6px;
     }
+
     h1 {
       font-size: 32px;
       font-weight: 800;
       color: #0f172a;
       line-height: 1.15;
     }
+
     h2 {
       font-size: 24px;
       font-weight: 800;
       color: #0f172a;
     }
+
     .subtitle {
       font-size: 14px;
       color: #64748b;
       margin-top: 4px;
     }
+
     .slide-body {
       flex: 1;
       padding: 8mm 0;
       display: flex;
       gap: 10mm;
     }
+
     .col {
       flex: 1;
       display: flex;
       flex-direction: column;
       justify-content: center;
     }
+
     .card {
       background: #f8fafc;
       border: 1px solid #e2e8f0;
@@ -84,21 +96,26 @@
       padding: 14px 18px;
       margin-bottom: 10px;
     }
+
     .card h3 {
       font-size: 14px;
       font-weight: 700;
       color: #047857;
       margin-bottom: 4px;
     }
-    .card p, .card li {
+
+    .card p,
+    .card li {
       font-size: 12px;
       color: #475569;
       line-height: 1.45;
     }
+
     .card ul {
       margin-left: 16px;
       margin-top: 4px;
     }
+
     .slide-footer {
       border-top: 1px solid #f1f5f9;
       padding-top: 4mm;
@@ -109,6 +126,7 @@
       color: #94a3b8;
       font-weight: 600;
     }
+
     .hero {
       background: linear-gradient(135deg, #064e3b 0%, #065f46 50%, #047857 100%);
       color: white;
@@ -116,17 +134,20 @@
       align-items: center;
       text-align: center;
     }
+
     .hero h1 {
       color: white;
       font-size: 42px;
       margin-bottom: 12px;
     }
+
     .hero p {
       color: #a7f3d0;
       font-size: 18px;
       max-width: 600px;
       line-height: 1.5;
     }
+
     .hero .meta {
       margin-top: 32px;
       display: flex;
@@ -134,17 +155,20 @@
       font-size: 13px;
       color: #d1fae5;
     }
+
     .img-box {
       border: 1px solid #cbd5e1;
       border-radius: 10px;
       overflow: hidden;
-      box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
     }
+
     .img-box img {
       width: 100%;
       height: auto;
       display: block;
     }
+
     .grid-2x2 {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -152,12 +176,14 @@
     }
   </style>
 </head>
+
 <body>
 
   <!-- Slide 1: Cover Slide -->
   <div class="slide hero">
     <div style="font-size: 48px; margin-bottom: 16px;">🎙️</div>
-    <div class="badge" style="background: rgba(255,255,255,0.2); color: white; border-color: rgba(255,255,255,0.3); font-size: 12px;">
+    <div class="badge"
+      style="background: rgba(255,255,255,0.2); color: white; border-color: rgba(255,255,255,0.3); font-size: 12px;">
       Scaler × Wispr Flow • Build for Bharat Round 2
     </div>
     <h1>VaniKirana 2.0</h1>
@@ -182,15 +208,19 @@
       <div class="col">
         <div class="card">
           <h3>1. Counter Bottleneck & Language Friction</h3>
-          <p>Shopkeepers physically weigh produce and pack goods while customers shout orders in mixed mother tongues (Hindi, Gujarati, Hinglish). Stopping to type on rigid English keyboards creates long queues and lost sales.</p>
+          <p>Shopkeepers physically weigh produce and pack goods while customers shout orders in mixed mother tongues
+            (Hindi, Gujarati, Hinglish). Stopping to type on rigid English keyboards creates long queues and lost sales.
+          </p>
         </div>
         <div class="card">
           <h3>2. The Dangerous Illusion of Cash Flow as "Profit"</h3>
-          <p>Most small shopkeepers confuse cash-in-hand with business profit, failing to separate the Cost of Goods Sold (COGS) and recurring shop operating expenses (rent, electricity, salaries, transport).</p>
+          <p>Most small shopkeepers confuse cash-in-hand with business profit, failing to separate the Cost of Goods
+            Sold (COGS) and recurring shop operating expenses (rent, electricity, salaries, transport).</p>
         </div>
         <div class="card">
           <h3>3. Inventory Blindspots & Stockouts</h3>
-          <p>Without automated stock deduction and reorder alerts, shopkeepers physically check shelves to guess replenishment, leading to frequent stockouts of high-demand staples.</p>
+          <p>Without automated stock deduction and reorder alerts, shopkeepers physically check shelves to guess
+            replenishment, leading to frequent stockouts of high-demand staples.</p>
         </div>
       </div>
       <div class="col">
@@ -198,9 +228,11 @@
           <h3 style="color: #b91c1c;">The Operational Cost</h3>
           <ul>
             <li><strong>Rush-hour stress:</strong> Cognitive overload from mental math calculations.</li>
-            <li><strong>Stockouts & lost customers:</strong> Inability to know when staple inventory dips below safety levels.</li>
+            <li><strong>Stockouts & lost customers:</strong> Inability to know when staple inventory dips below safety
+              levels.</li>
             <li><strong>Uncontrolled leakages:</strong> Operating expenses lost on paper slips.</li>
-            <li><strong>Lack of banking credibility:</strong> Inability to produce audited P&L records for micro-loans.</li>
+            <li><strong>Lack of banking credibility:</strong> Inability to produce audited P&L records for micro-loans.
+            </li>
           </ul>
         </div>
       </div>
@@ -222,22 +254,26 @@
       <div class="col">
         <div class="card" style="border-left: 4px solid #059669;">
           <h3>Tier 2/3 and Village Kirana Stores</h3>
-          <p>Family-operated micro-grocers who communicate predominantly in Hindi, Gujarati, or regional terminology. They require a simple interface that works without training or complex software configurations.</p>
+          <p>Family-operated micro-grocers who communicate predominantly in Hindi, Gujarati, or regional terminology.
+            They require a simple interface that works without training or complex software configurations.</p>
         </div>
         <div class="card" style="border-left: 4px solid #0284c7;">
           <h3>High-Density Urban Neighborhood Stores</h3>
-          <p>Busy corner shops experiencing rapid customer queues during morning and evening rush hours. They require multi-customer tab holding and barcode scanning to process orders under 20 seconds.</p>
+          <p>Busy corner shops experiencing rapid customer queues during morning and evening rush hours. They require
+            multi-customer tab holding and barcode scanning to process orders under 20 seconds.</p>
         </div>
         <div class="card" style="border-left: 4px solid #7c3aed;">
           <h3>Traditional Bahi-Khata Retailers</h3>
-          <p>Store owners currently tracking sales and expenses on paper ledger notebooks who want digital inventory, expense logging, and real profit calculations without high subscription fees.</p>
+          <p>Store owners currently tracking sales and expenses on paper ledger notebooks who want digital inventory,
+            expense logging, and real profit calculations without high subscription fees.</p>
         </div>
       </div>
       <div class="col">
         <div class="card" style="background: #f0fdf4; border: 1px solid #bbf7d0;">
           <h3 style="color: #166534;">Core Design Priorities</h3>
           <ul>
-            <li><strong>Zero Complex Accounting Jargon:</strong> Plain labels such as "Total Sales" (कुल बिक्री), "Shop Expenses" (खर्चे), and "Actual Profit" (असली मुनाफा).</li>
+            <li><strong>Zero Complex Accounting Jargon:</strong> Plain labels such as "Total Sales" (कुल बिक्री), "Shop
+              Expenses" (खर्चे), and "Actual Profit" (असली मुनाफा).</li>
             <li><strong>Voice-First Simplicity:</strong> Hands-free counter operation with audible confirmation.</li>
             <li><strong>Trust-Lock:</strong> Never guess ambiguous products silently; always request confirmation.</li>
             <li><strong>Zero Floating-Point Errors:</strong> Integer paise financial precision.</li>
@@ -262,25 +298,31 @@
       <div class="col">
         <div class="card">
           <h3>1. Voice & Barcode Billing Counter</h3>
-          <p>Continuous speech recognition parses multi-item sentences in Hindi, Gujarati, and English (e.g., <em>"2 kilo aata 1 packet Maggi"</em>). Integrated camera and hardware barcode scanner support packaged goods.</p>
+          <p>Continuous speech recognition parses multi-item sentences in Hindi, Gujarati, and English (e.g., <em>"2
+              kilo aata 1 packet Maggi"</em>). Integrated camera and hardware barcode scanner support packaged goods.
+          </p>
         </div>
         <div class="card">
           <h3>2. Atomic Stock Reduction</h3>
-          <p>Confirming a bill executes an atomic SQLite transaction: the bill is permanently stored, sold stock is deducted, and a stock movement audit entry is generated.</p>
+          <p>Confirming a bill executes an atomic SQLite transaction: the bill is permanently stored, sold stock is
+            deducted, and a stock movement audit entry is generated.</p>
         </div>
         <div class="card">
           <h3>3. New Stock / Purchases Entry</h3>
-          <p>When supplier deliveries arrive, record received quantities and purchase costs. Inventory increases automatically and maintains a weighted average cost basis.</p>
+          <p>When supplier deliveries arrive, record received quantities and purchase costs. Inventory increases
+            automatically and maintains a weighted average cost basis.</p>
         </div>
       </div>
       <div class="col">
         <div class="card">
           <h3>4. Smart Reorder Replenishment</h3>
-          <p>Identifies products reaching or falling below safety thresholds. Automatically computes suggested reorder quantities with 1-click purchase order triggers.</p>
+          <p>Identifies products reaching or falling below safety thresholds. Automatically computes suggested reorder
+            quantities with 1-click purchase order triggers.</p>
         </div>
         <div class="card">
           <h3>5. Operating Expenses & Genuine P&L</h3>
-          <p>Tracks rent, electricity, salaries, and transport. Computes Gross Profit = Sales - COGS, and Net Profit = Gross Profit - Operating Expenses, exportable to CSV.</p>
+          <p>Tracks rent, electricity, salaries, and transport. Computes Gross Profit = Sales - COGS, and Net Profit =
+            Gross Profit - Operating Expenses, exportable to CSV.</p>
         </div>
       </div>
     </div>
@@ -302,13 +344,16 @@
         <div class="img-box" style="margin-bottom: 8px;">
           <img src="../screenshot_v2_billing.png" alt="Billing Counter" style="max-height: 60mm; object-fit: cover;" />
         </div>
-        <div style="font-size: 11px; font-weight: 700; color: #047857; text-align: center;">Voice & Barcode Billing (Multi-Customer Sessions)</div>
+        <div style="font-size: 11px; font-weight: 700; color: #047857; text-align: center;">Voice & Barcode Billing
+          (Multi-Customer Sessions)</div>
       </div>
       <div class="col">
         <div class="img-box" style="margin-bottom: 8px;">
-          <img src="../screenshot_v2_analytics.png" alt="Analytics & P&L" style="max-height: 60mm; object-fit: cover;" />
+          <img src="../screenshot_v2_analytics.png" alt="Analytics & P&L"
+            style="max-height: 60mm; object-fit: cover;" />
         </div>
-        <div style="font-size: 11px; font-weight: 700; color: #047857; text-align: center;">Monthly Business Analytics & Genuine Kirana P&L</div>
+        <div style="font-size: 11px; font-weight: 700; color: #047857; text-align: center;">Monthly Business Analytics &
+          Genuine Kirana P&L</div>
       </div>
     </div>
     <div class="slide-footer">
@@ -328,15 +373,18 @@
       <div class="col">
         <div class="card">
           <h3>Frontend Engineering</h3>
-          <p>React 18 + TypeScript + Vite 5 + Tailwind CSS. Component-driven single-page architecture with sub-10ms UI reactivity and responsive mobile layouts.</p>
+          <p>React 18 + TypeScript + Vite 5 + Tailwind CSS. Component-driven single-page architecture with sub-10ms UI
+            reactivity and responsive mobile layouts.</p>
         </div>
         <div class="card">
           <h3>Backend & Persistence</h3>
-          <p>Node.js 20 + Express + SQLite WAL mode (<code>better-sqlite3</code>). Zero-maintenance embedded storage with ACID transactions, index optimization, and restart persistence.</p>
+          <p>Node.js 20 + Express + SQLite WAL mode (<code>better-sqlite3</code>). Zero-maintenance embedded storage
+            with ACID transactions, index optimization, and restart persistence.</p>
         </div>
         <div class="card">
           <h3>Voice & Hardware Interop</h3>
-          <p>Browser-native Web Speech API (Hindi, Gujarati, English), SpeechSynthesis audible read-aloud, and native WebRTC camera + USB/Bluetooth laser barcode scanning.</p>
+          <p>Browser-native Web Speech API (Hindi, Gujarati, English), SpeechSynthesis audible read-aloud, and native
+            WebRTC camera + USB/Bluetooth laser barcode scanning.</p>
         </div>
       </div>
       <div class="col">
@@ -345,8 +393,10 @@
           <ul>
             <li><strong>Automated Tests:</strong> 126 automated tests passing across 10 test suites in Vitest.</li>
             <li><strong>Strict Type Safety:</strong> <code>tsc --noEmit</code> passing with 0 errors.</li>
-            <li><strong>Mathematical Integrity:</strong> All currency stored in integer paise and all quantities in integer milli-units with exact half-up rounding.</li>
-            <li><strong>Zero Cloud Dependencies:</strong> Runs entirely on-premise on standard PC or Raspberry Pi hardware.</li>
+            <li><strong>Mathematical Integrity:</strong> All currency stored in integer paise and all quantities in
+              integer milli-units with exact half-up rounding.</li>
+            <li><strong>Zero Cloud Dependencies:</strong> Runs entirely on-premise on standard PC or Raspberry Pi
+              hardware.</li>
           </ul>
         </div>
       </div>
@@ -368,21 +418,25 @@
       <div class="col">
         <div class="card">
           <h3>Speed & Higher Rush-Hour Throughput</h3>
-          <p>Voice-driven multi-item order entry and barcode scanning reduce billing time per customer, helping shopkeepers serve more shoppers during peak rush hours without hiring extra counter staff.</p>
+          <p>Voice-driven multi-item order entry and barcode scanning reduce billing time per customer, helping
+            shopkeepers serve more shoppers during peak rush hours without hiring extra counter staff.</p>
         </div>
         <div class="card">
           <h3>Protection Against Stockouts</h3>
-          <p>Automated low-stock threshold monitoring and reorder suggestions prevent inventory dry-ups on high-frequency kitchen essentials (Atta, Sugar, Oil, Dal, Biscuits).</p>
+          <p>Automated low-stock threshold monitoring and reorder suggestions prevent inventory dry-ups on
+            high-frequency kitchen essentials (Atta, Sugar, Oil, Dal, Biscuits).</p>
         </div>
       </div>
       <div class="col">
         <div class="card">
           <h3>Financial Literacy & Real Profit Clarity</h3>
-          <p>By enforcing the separation of Cost of Goods Sold and operating expenses from cash flow, shopkeepers gain genuine clarity over net profitability and margins.</p>
+          <p>By enforcing the separation of Cost of Goods Sold and operating expenses from cash flow, shopkeepers gain
+            genuine clarity over net profitability and margins.</p>
         </div>
         <div class="card">
           <h3>Bankability & Loan Readiness</h3>
-          <p>Structured, exportable CSV sales and P&L records replace paper notebooks, providing verifiable business records for formal micro-credit and Mudra loans.</p>
+          <p>Structured, exportable CSV sales and P&L records replace paper notebooks, providing verifiable business
+            records for formal micro-credit and Mudra loans.</p>
         </div>
       </div>
     </div>
@@ -404,24 +458,28 @@
         <div class="card">
           <h3>Dependencies & Operational Assumptions</h3>
           <ul>
-            <li><strong>Browser & Mic:</strong> Requires modern browser with microphone access (e.g. Google Chrome).</li>
+            <li><strong>Browser & Mic:</strong> Requires modern browser with microphone access (e.g. Google Chrome).
+            </li>
             <li><strong>Hardware:</strong> Standard desktop, laptop, or low-cost mini PC.</li>
             <li><strong>Connectivity:</strong> Offline-capable core with optional internet for cloud sync.</li>
           </ul>
         </div>
         <div class="card">
           <h3>Milestone 1 (Months 1–3)</h3>
-          <p>Local field pilot in 25 village & semi-urban grocery shops across Gujarat and Rajasthan to refine dialect speech models and local terminology.</p>
+          <p>Local field pilot in 25 village & semi-urban grocery shops across Gujarat and Rajasthan to refine dialect
+            speech models and local terminology.</p>
         </div>
       </div>
       <div class="col">
         <div class="card">
           <h3>Milestone 2 (Months 4–6)</h3>
-          <p>Integration of Customer Udhar / Khata ledger with automated WhatsApp payment reminders and offline on-device Whisper model for zero-internet rural usage.</p>
+          <p>Integration of Customer Udhar / Khata ledger with automated WhatsApp payment reminders and offline
+            on-device Whisper model for zero-internet rural usage.</p>
         </div>
         <div class="card">
           <h3>Milestone 3 (Months 7–12)</h3>
-          <p>Multi-terminal sync and direct WhatsApp reordering to local wholesale distributors, creating an integrated micro-retail commerce ecosystem.</p>
+          <p>Multi-terminal sync and direct WhatsApp reordering to local wholesale distributors, creating an integrated
+            micro-retail commerce ecosystem.</p>
         </div>
       </div>
     </div>
@@ -432,4 +490,5 @@
   </div>
 
 </body>
+
 </html>

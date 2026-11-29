@@ -68,6 +68,44 @@ describe('PDF Invoice Generator', () => {
     expect(content).toContain('Page 2 of 2');
   });
 
+  it('validates byte-exact xref table offsets and startxref pointer', () => {
+    const bytes = generateInvoicePdf(sampleInvoice);
+    const content = Buffer.from(bytes).toString('latin1');
+
+    // Extract startxref
+    const match = content.match(/startxref\s+(\d+)\s+%%EOF/);
+    expect(match).not.toBeNull();
+    const startxref = parseInt(match![1], 10);
+
+    // Verify startxref points directly to 'xref\n'
+    expect(content.substring(startxref, startxref + 5)).toBe('xref\n');
+
+    // Parse xref section
+    const xrefSection = content.substring(startxref);
+    const lines = xrefSection.split('\n');
+    let inXref = false;
+
+    for (const line of lines) {
+      if (line.startsWith('xref')) {
+        inXref = true;
+        continue;
+      }
+      if (line.startsWith('trailer')) {
+        break;
+      }
+      const objMatch = line.match(/^(\d{10})\s+(\d{5})\s+([nf])/);
+      if (objMatch) {
+        const offset = parseInt(objMatch[1], 10);
+        const type = objMatch[3];
+        if (type === 'n') {
+          // In-use object offset must match '<id> 0 obj'
+          const target = content.substring(offset, offset + 15);
+          expect(target).toMatch(/^\d+\s+0\s+obj/);
+        }
+      }
+    }
+  });
+
   it('generates a structured 80mm thermal receipt', () => {
     const receipt = generateThermalReceiptText(sampleInvoice);
 

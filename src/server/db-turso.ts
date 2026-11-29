@@ -11,6 +11,8 @@ import {
 } from '../shared/types';
 import { SEED_PRODUCTS } from '../shared/products';
 import { DatabaseAdapter, StoredTransaction } from './db-adapter';
+import { normalizeProductQuantity } from '../shared/units';
+import { roundHalfUpPaise } from '../shared/billing';
 
 export interface TursoAdapterConfig {
   url: string;
@@ -418,10 +420,13 @@ export class TursoDatabaseAdapter implements DatabaseAdapter {
         const beforeStock = Number(prodRow.stockQtyMilli ?? 0);
         const soldQty = line.qtyMilli;
 
-        let afterStock = beforeStock - soldQty;
         if (!options.allowNegative && beforeStock < soldQty) {
-          afterStock = 0;
+          throw new Error(
+            `Insufficient stock for ${prodRow.name}: available ${beforeStock / 1000} ${prodRow.baseUnit}, requested ${soldQty / 1000} ${prodRow.baseUnit}`
+          );
         }
+
+        const afterStock = beforeStock - soldQty;
 
         await transaction.execute({
           sql: 'UPDATE products SET stockQtyMilli = ? WHERE id = ?',
@@ -559,8 +564,16 @@ export class TursoDatabaseAdapter implements DatabaseAdapter {
         throw new Error(`Product not found: ${data.productId}`);
       }
 
+      const prod = mapProductRow(prodRow);
+      const requestedUnit = (data.unit as any) || prod.baseUnit;
+      const norm = normalizeProductQuantity(data.qtyMilli, requestedUnit, prod);
+      if (norm.error) {
+        throw new Error(`Invalid purchase quantity/unit: ${norm.error}`);
+      }
+
+      const baseQtyMilli = norm.baseQtyMilli;
       const beforeStock = Number(prodRow.stockQtyMilli ?? 0);
-      const afterStock = beforeStock + data.qtyMilli;
+      const afterStock = beforeStock + baseQtyMilli;
 
       const existingCost = prodRow.purchasePricePaise != null
         ? Number(prodRow.purchasePricePaise)
@@ -568,12 +581,11 @@ export class TursoDatabaseAdapter implements DatabaseAdapter {
 
       let weightedCostPaise = data.purchasePricePaise;
       if (beforeStock > 0 && afterStock > 0) {
-        const totalCostValue = (beforeStock * existingCost) + (data.qtyMilli * data.purchasePricePaise);
-        weightedCostPaise = Math.round(totalCostValue / afterStock);
+        const totalCostValue = (BigInt(beforeStock) * BigInt(existingCost)) + (BigInt(baseQtyMilli) * BigInt(data.purchasePricePaise));
+        weightedCostPaise = Number((totalCostValue + BigInt(afterStock) / 2n) / BigInt(afterStock));
       }
 
-      const unit = (data.unit as any) || prodRow.baseUnit;
-      const totalCostPaise = Math.round((data.qtyMilli / 1000) * data.purchasePricePaise);
+      const totalCostPaise = roundHalfUpPaise(baseQtyMilli, data.purchasePricePaise);
       const now = new Date().toISOString();
       const purchaseId = `po_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
@@ -606,8 +618,8 @@ export class TursoDatabaseAdapter implements DatabaseAdapter {
           purchaseId,
           String(prodRow.id),
           String(prodRow.name),
-          data.qtyMilli,
-          String(unit),
+          baseQtyMilli,
+          String(prod.baseUnit),
           data.purchasePricePaise,
           totalCostPaise,
           data.supplierName || String(prodRow.supplierName || ''),
@@ -627,7 +639,7 @@ export class TursoDatabaseAdapter implements DatabaseAdapter {
           movId,
           String(prodRow.id),
           String(prodRow.name),
-          data.qtyMilli,
+          baseQtyMilli,
           'purchase',
           purchaseId,
           beforeStock,
@@ -642,8 +654,8 @@ export class TursoDatabaseAdapter implements DatabaseAdapter {
         id: purchaseId,
         productId: String(prodRow.id),
         productName: String(prodRow.name),
-        qtyMilli: data.qtyMilli,
-        unit,
+        qtyMilli: baseQtyMilli,
+        unit: prod.baseUnit,
         purchasePricePaise: data.purchasePricePaise,
         totalCostPaise,
         supplierName: data.supplierName || (prodRow.supplierName ? String(prodRow.supplierName) : undefined),
@@ -866,8 +878,8 @@ export class TursoDatabaseAdapter implements DatabaseAdapter {
       const lines: BillLine[] = typeof row.lines === 'string' ? JSON.parse(row.lines) : row.lines;
 
       for (const line of lines) {
-        const costPerUnitPaise = productCostMap.get(line.productId) ?? Math.round(line.unitPricePaise * 0.8);
-        const lineCostPaise = Math.round((line.qtyMilli / 1000) * costPerUnitPaise);
+        const costPerUnitPaise = line.costPricePaise ?? productCostMap.get(line.productId) ?? Math.round(line.unitPricePaise * 0.8);
+        const lineCostPaise = roundHalfUpPaise(line.qtyMilli, costPerUnitPaise);
         cogsPaise += lineCostPaise;
 
         const lineProfit = line.lineTotalPaise - lineCostPaise;

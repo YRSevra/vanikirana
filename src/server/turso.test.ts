@@ -1,18 +1,24 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createClient } from '@libsql/client';
 import { TursoDatabaseAdapter } from './db-turso';
+import * as fs from 'fs';
 
 describe('Turso (LibSQL) Cloud Database Adapter Tests', () => {
   let adapter: TursoDatabaseAdapter;
+  const isRemote = Boolean(process.env.TURSO_DATABASE_URL);
+  const testDbUrl = process.env.TURSO_DATABASE_URL || ':memory:';
+  const testAuthToken = process.env.TURSO_AUTH_TOKEN;
 
   beforeEach(async () => {
-    const client = createClient({ url: ':memory:' });
-    adapter = new TursoDatabaseAdapter({ url: ':memory:', client });
+    const client = createClient({ url: testDbUrl, authToken: testAuthToken });
+    adapter = new TursoDatabaseAdapter({ url: testDbUrl, authToken: testAuthToken, client });
     await adapter.init();
   });
 
-  afterEach(() => {
-    adapter.close();
+  afterEach(async () => {
+    if (adapter) {
+      adapter.close();
+    }
   });
 
   describe('Database Initialization & Seeding', () => {
@@ -196,6 +202,110 @@ describe('Turso (LibSQL) Cloud Database Adapter Tests', () => {
       // Stock must NOT have changed because transaction was rolled back
       const checkAata = await adapter.getProductById('p-aata');
       expect(checkAata!.stockQtyMilli).toBe(initialStock);
+    });
+
+    it('strictly rejects overselling and rolls back transaction atomically when allowNegative is false', async () => {
+      // Set Eggs stock to 2 pcs (2000 milli-units)
+      await adapter.updateProduct('p-eggs', { stockQtyMilli: 2000 });
+
+      // Attempt to sell 5 pcs (5000 milli-units)
+      await expect(
+        adapter.saveTransactionWithAtomicStockDeduction(
+          {
+            id: `tx_oversell_${Date.now()}`,
+            transcript: '5 andey',
+            language: 'hi',
+            totalPaise: 3500,
+            itemCount: 1,
+            lines: [
+              {
+                productId: 'p-eggs',
+                name: 'Eggs',
+                qtyMilli: 5000,
+                unit: 'pcs',
+                unitPricePaise: 700,
+                lineTotalPaise: 3500,
+              },
+            ],
+          },
+          { allowNegative: false }
+        )
+      ).rejects.toThrow(/Insufficient stock for Eggs: available 2 pcs, requested 5 pcs/);
+
+      // Stock must remain intact at 2000 milli-units
+      const checkEggs = await adapter.getProductById('p-eggs');
+      expect(checkEggs!.stockQtyMilli).toBe(2000);
+    });
+
+    it('persists data across client restarts when using a real file-based LibSQL database', async () => {
+      const diskDbPath = 'data/test-vanikirana-demo.db';
+      const cleanDbFiles = () => {
+        if (fs.existsSync(diskDbPath)) fs.unlinkSync(diskDbPath);
+        if (fs.existsSync(`${diskDbPath}-wal`)) fs.unlinkSync(`${diskDbPath}-wal`);
+        if (fs.existsSync(`${diskDbPath}-shm`)) fs.unlinkSync(`${diskDbPath}-shm`);
+      };
+
+      cleanDbFiles();
+
+      try {
+        // Instance 1: Initialize and create custom product & transaction
+        const client1 = createClient({ url: `file:${diskDbPath}` });
+        const adapter1 = new TursoDatabaseAdapter({ url: `file:${diskDbPath}`, client: client1 });
+        await adapter1.init();
+
+        await adapter1.createProduct({
+          id: 'p-demo-tea',
+          name: 'Demo Taj Mahal Tea',
+          aliases: ['chai', 'taj'],
+          baseUnit: 'packet',
+          pricePaise: 12000,
+          purchasePricePaise: 9500,
+          allowedUnits: ['packet', 'pcs'],
+          stockQtyMilli: 10000,
+          lowStockThreshold: 2000,
+        });
+
+        const txId = `tx_persist_${Date.now()}`;
+        await adapter1.saveTransactionWithAtomicStockDeduction({
+          id: txId,
+          transcript: 'Ek packet taj mahal chai',
+          language: 'hi',
+          totalPaise: 12000,
+          itemCount: 1,
+          lines: [
+            {
+              productId: 'p-demo-tea',
+              name: 'Demo Taj Mahal Tea',
+              qtyMilli: 1000,
+              unit: 'packet',
+              unitPricePaise: 12000,
+              lineTotalPaise: 12000,
+            },
+          ],
+        });
+
+        adapter1.close();
+
+        // Instance 2: Open a fresh adapter instance pointing to the same database file
+        const client2 = createClient({ url: `file:${diskDbPath}` });
+        const adapter2 = new TursoDatabaseAdapter({ url: `file:${diskDbPath}`, client: client2 });
+        await adapter2.init();
+
+        const persistedProduct = await adapter2.getProductById('p-demo-tea');
+        expect(persistedProduct).toBeDefined();
+        expect(persistedProduct?.name).toBe('Demo Taj Mahal Tea');
+        // Stock should be 10000 - 1000 = 9000
+        expect(persistedProduct?.stockQtyMilli).toBe(9000);
+
+        const movements = await adapter2.getStockMovements({ productId: 'p-demo-tea' });
+        expect(movements.length).toBe(1);
+        expect(movements[0].referenceId).toBe(txId);
+        expect(movements[0].afterStockMilli).toBe(9000);
+
+        adapter2.close();
+      } finally {
+        cleanDbFiles();
+      }
     });
   });
 

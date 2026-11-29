@@ -23,8 +23,15 @@ export interface InvoiceData {
   lines: InvoiceLineItem[];
 }
 
+function cleanLatin1Text(str: string): string {
+  return str
+    .replace(/₹/g, 'Rs. ')
+    .replace(/[^\x20-\x7E\xA0-\xFF\n\r\t]/g, ' ');
+}
+
 function escapePdfText(str: string): string {
-  return str.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+  const cleaned = cleanLatin1Text(str);
+  return cleaned.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
 }
 
 function formatPaiseToRs(paise: number): string {
@@ -133,37 +140,21 @@ export function generateInvoicePdf(data: InvoiceData): Uint8Array {
     s += 'BT\n';
     s += '/F2 9 Tf\n';
     s += '0.2 0.25 0.2 rg\n';
-    s += `50 ${y - 18} Td\n`;
-    s += '(Invoice / Tx ID:) Tj\n';
+    s += `1 0 0 1 50 ${y - 18} Tm (Invoice / Tx ID:) Tj\n`;
     s += '/F1 9 Tf\n';
-    s += ` 6 Td (${escapePdfText(data.id)}) Tj\n`;
-    s += 'ET\n';
-
-    s += 'BT\n';
+    s += `1 0 0 1 135 ${y - 18} Tm (${escapePdfText(data.id)}) Tj\n`;
     s += '/F2 9 Tf\n';
-    s += '0.2 0.25 0.2 rg\n';
-    s += `50 ${y - 34} Td\n`;
-    s += '(Date & Time:) Tj\n';
+    s += `1 0 0 1 50 ${y - 34} Tm (Date & Time:) Tj\n`;
     s += '/F1 9 Tf\n';
-    s += ` 6 Td (${escapePdfText(formattedDate)}) Tj\n`;
-    s += 'ET\n';
-
-    s += 'BT\n';
+    s += `1 0 0 1 135 ${y - 34} Tm (${escapePdfText(formattedDate)}) Tj\n`;
     s += '/F2 9 Tf\n';
-    s += '0.2 0.25 0.2 rg\n';
-    s += `320 ${y - 18} Td\n`;
-    s += '(Order Mode:) Tj\n';
+    s += `1 0 0 1 320 ${y - 18} Tm (Order Mode:) Tj\n`;
     s += '/F1 9 Tf\n';
-    s += ` 6 Td (Voice Assistant [${data.language.toUpperCase()}]) Tj\n`;
-    s += 'ET\n';
-
-    s += 'BT\n';
+    s += `1 0 0 1 395 ${y - 18} Tm (Voice Assistant [${data.language.toUpperCase()}]) Tj\n`;
     s += '/F2 9 Tf\n';
-    s += '0.2 0.25 0.2 rg\n';
-    s += `320 ${y - 34} Td\n`;
-    s += '(Total Items:) Tj\n';
+    s += `1 0 0 1 320 ${y - 34} Tm (Total Items:) Tj\n`;
     s += '/F1 9 Tf\n';
-    s += ` 6 Td (${data.itemCount} items) Tj\n`;
+    s += `1 0 0 1 395 ${y - 34} Tm (${data.itemCount} items) Tj\n`;
     s += 'ET\n';
 
     // Table Header
@@ -176,11 +167,11 @@ export function generateInvoicePdf(data: InvoiceData): Uint8Array {
     s += 'BT\n';
     s += '/F2 9 Tf\n';
     s += '1 1 1 rg\n';
-    s += `48 ${y - 14} Td (#) Tj\n`;
-    s += `75 ${y - 14} Td (Item Description) Tj\n`;
-    s += `270 ${y - 14} Td (Qty & Unit) Tj\n`;
-    s += `375 ${y - 14} Td (Rate (Rs.)) Tj\n`;
-    s += `475 ${y - 14} Td (Total (Rs.)) Tj\n`;
+    s += `1 0 0 1 48 ${y - 14} Tm (#) Tj\n`;
+    s += `1 0 0 1 75 ${y - 14} Tm (Item Description) Tj\n`;
+    s += `1 0 0 1 270 ${y - 14} Tm (Qty & Unit) Tj\n`;
+    s += `1 0 0 1 375 ${y - 14} Tm (Rate (Rs.)) Tj\n`;
+    s += `1 0 0 1 475 ${y - 14} Tm (Total (Rs.)) Tj\n`;
     s += 'ET\n';
 
     // Table Rows
@@ -211,14 +202,14 @@ export function generateInvoicePdf(data: InvoiceData): Uint8Array {
       s += 'BT\n';
       s += '/F1 9 Tf\n';
       s += '0.15 0.15 0.15 rg\n';
-      s += `48 ${y - 14} Td (${globalIdx}) Tj\n`;
+      s += `1 0 0 1 48 ${y - 14} Tm (${globalIdx}) Tj\n`;
       s += '/F2 9 Tf\n';
-      s += `75 ${y - 14} Td (${escapePdfText(item.name)}) Tj\n`;
+      s += `1 0 0 1 75 ${y - 14} Tm (${escapePdfText(item.name)}) Tj\n`;
       s += '/F1 9 Tf\n';
-      s += `270 ${y - 14} Td (${escapePdfText(qtyDisplay)}) Tj\n`;
-      s += `385 ${y - 14} Td (${rateDisplay}) Tj\n`;
+      s += `1 0 0 1 270 ${y - 14} Tm (${escapePdfText(qtyDisplay)}) Tj\n`;
+      s += `1 0 0 1 385 ${y - 14} Tm (${rateDisplay}) Tj\n`;
       s += '/F2 9 Tf\n';
-      s += `485 ${y - 14} Td (${totalDisplay}) Tj\n`;
+      s += `1 0 0 1 485 ${y - 14} Tm (${totalDisplay}) Tj\n`;
       s += 'ET\n';
 
       y -= 20;
@@ -238,25 +229,25 @@ export function generateInvoicePdf(data: InvoiceData): Uint8Array {
       s += 'BT\n';
       s += '/F1 9 Tf\n';
       s += '0.3 0.3 0.3 rg\n';
-      s += `345 ${y - 20} Td (Subtotal:) Tj\n`;
-      s += `455 ${y - 20} Td (${formatPaiseToRs(data.totalPaise)}) Tj\n`;
+      s += `1 0 0 1 345 ${y - 20} Tm (Subtotal:) Tj\n`;
+      s += `1 0 0 1 455 ${y - 20} Tm (${formatPaiseToRs(data.totalPaise)}) Tj\n`;
       s += 'ET\n';
 
       s += 'BT\n';
       s += '/F2 12 Tf\n';
       s += '0.043 0.365 0.231 rg\n';
-      s += `345 ${y - 39} Td (GRAND TOTAL:) Tj\n`;
-      s += `455 ${y - 39} Td (${formatPaiseToRs(data.totalPaise)}) Tj\n`;
+      s += `1 0 0 1 345 ${y - 39} Tm (GRAND TOTAL:) Tj\n`;
+      s += `1 0 0 1 455 ${y - 39} Tm (${formatPaiseToRs(data.totalPaise)}) Tj\n`;
       s += 'ET\n';
 
       if (data.transcript) {
         s += 'BT\n';
         s += '/F2 8 Tf\n';
         s += '0.4 0.45 0.4 rg\n';
-        s += `40 ${y - 20} Td (Spoken Audio Order Transcript:) Tj\n`;
+        s += `1 0 0 1 40 ${y - 20} Tm (Spoken Audio Order Transcript:) Tj\n`;
         s += '/F1 8 Tf\n';
         s += '0.25 0.25 0.25 rg\n';
-        s += `40 ${y - 34} Td ("${escapePdfText(data.transcript.slice(0, 85))}") Tj\n`;
+        s += `1 0 0 1 40 ${y - 34} Tm ("${escapePdfText(data.transcript.slice(0, 85))}") Tj\n`;
         s += 'ET\n';
       }
 
@@ -274,14 +265,14 @@ export function generateInvoicePdf(data: InvoiceData): Uint8Array {
     s += 'BT\n';
     s += '/F2 9 Tf\n';
     s += '0.043 0.365 0.231 rg\n';
-    s += `40 ${footerY + 6} Td (Thank you for shopping with Shree Ganesh Kirana!) Tj\n`;
+    s += `1 0 0 1 40 ${footerY + 6} Tm (Thank you for shopping with Shree Ganesh Kirana!) Tj\n`;
     s += 'ET\n';
 
     s += 'BT\n';
     s += '/F1 7.5 Tf\n';
     s += '0.45 0.45 0.45 rg\n';
-    s += `40 ${footerY - 6} Td (Verified with pure integer math. Powered by VaniKirana Assistant.) Tj\n`;
-    s += `495 ${footerY - 6} Td (Page ${pageIdx + 1} of ${totalPages}) Tj\n`;
+    s += `1 0 0 1 40 ${footerY - 6} Tm (Verified with pure integer math. Powered by VaniKirana Assistant.) Tj\n`;
+    s += `1 0 0 1 495 ${footerY - 6} Tm (Page ${pageIdx + 1} of ${totalPages}) Tj\n`;
     s += 'ET\n';
 
     pageStreams.push(s);
@@ -326,7 +317,7 @@ export function generateInvoicePdf(data: InvoiceData): Uint8Array {
     const pId = pageIdxList[i];
     const sId = streamIdxList[i];
     const streamContent = pageStreams[i];
-    const streamLen = strByteLen(streamContent);
+    const streamLen = streamContent.length;
 
     objectsMap.set(
       pId,
@@ -336,14 +327,14 @@ export function generateInvoicePdf(data: InvoiceData): Uint8Array {
     objectsMap.set(sId, `<< /Length ${streamLen} >>\nstream\n${streamContent}\nendstream`);
   }
 
-  let runningOffset = strByteLen(pdfParts[0]);
+  let runningOffset = pdfParts[0].length;
   const totalObjectsCount = currentIdx - 1;
 
   for (let id = 1; id <= totalObjectsCount; id++) {
     byteOffsets[id] = runningOffset;
     const objStr = `${id} 0 obj\n${objectsMap.get(id)}\nendobj\n`;
     addPart(objStr);
-    runningOffset += strByteLen(objStr);
+    runningOffset += objStr.length;
   }
 
   const startXref = runningOffset;
@@ -360,18 +351,6 @@ export function generateInvoicePdf(data: InvoiceData): Uint8Array {
 
   const fullPdfString = pdfParts.join('');
   return stringToUint8Array(fullPdfString);
-}
-
-function strByteLen(str: string): number {
-  let len = 0;
-  for (let i = 0; i < str.length; i++) {
-    const code = str.charCodeAt(i);
-    if (code <= 0x7f) len += 1;
-    else if (code <= 0x7ff) len += 2;
-    else if (code <= 0xffff) len += 3;
-    else len += 4;
-  }
-  return len;
 }
 
 function stringToUint8Array(str: string): Uint8Array {

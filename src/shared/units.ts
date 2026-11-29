@@ -218,3 +218,41 @@ export function convertToBaseUnit(
     error: `Incompatible unit: '${fromUnit}' is not allowed for product '${product.name}' (allowed: ${product.allowedUnits.join(', ')})`,
   };
 }
+
+export interface NormalizedProductQuantity {
+  baseQtyMilli: number;
+  baseUnit: BaseUnit;
+  error?: string;
+}
+
+/**
+ * Validates allowed units and normalizes any quantity and unit into the product's base unit and milli-units.
+ * Strictly verifies density for volume <-> mass conversions.
+ */
+export function normalizeProductQuantity(
+  qtyMilli: number,
+  unit: Unit,
+  product: Product
+): NormalizedProductQuantity {
+  if (!product.allowedUnits.includes(unit)) {
+    return {
+      baseQtyMilli: qtyMilli,
+      baseUnit: product.baseUnit,
+      error: `Incompatible unit: '${unit}' is not allowed for product '${product.name}' (allowed: ${product.allowedUnits.join(', ')})`,
+    };
+  }
+
+  const res = convertToBaseUnit(qtyMilli, unit, product);
+  if (res.error) {
+    return {
+      baseQtyMilli: qtyMilli,
+      baseUnit: product.baseUnit,
+      error: res.error,
+    };
+  }
+
+  return {
+    baseQtyMilli: res.qtyMilli,
+    baseUnit: res.unit as BaseUnit,
+  };
+}
