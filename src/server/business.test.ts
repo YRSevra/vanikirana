@@ -31,7 +31,7 @@ describe('VaniKirana 2.0 — Business Management & Smart Inventory Tests', () =>
   afterEach(() => {
     try {
       db.close();
-    } catch {}
+    } catch { }
   });
 
   function dispatch(options: httpMocks.RequestOptions): Promise<httpMocks.MockResponse<any>> {

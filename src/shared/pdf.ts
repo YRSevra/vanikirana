@@ -109,22 +109,22 @@ export function generateInvoicePdf(data: InvoiceData): Uint8Array {
     s += '/F1 8.5 Tf\n';
     s += '0.8 0.95 0.85 rg\n';
     s += `40 ${height - 56} Td\n`;
-    s += `(${escapePdfText(`${storeTagline} | ${storeAddress} | Ph: ${storePhone}`)}) Tj\n`;
+    s += `(${escapePdfText(`${storeTagline} | ${storeAddress}`)}) Tj\n`;
     s += 'ET\n';
 
     // Top Right Invoice Label
     s += 'BT\n';
     s += '/F2 12 Tf\n';
     s += '1 1 1 rg\n';
-    s += `430 ${height - 38} Td\n`;
+    s += `450 ${height - 38} Td\n`;
     s += '(TAX INVOICE) Tj\n';
     s += 'ET\n';
 
     s += 'BT\n';
-    s += '/F1 8 Tf\n';
+    s += '/F1 8.5 Tf\n';
     s += '0.8 0.95 0.85 rg\n';
-    s += `430 ${height - 54} Td\n`;
-    s += `(Page ${pageIdx + 1} of ${totalPages}) Tj\n`;
+    s += `450 ${height - 54} Td\n`;
+    s += `(${escapePdfText(`Ph: ${storePhone}`)}) Tj\n`;
     s += 'ET\n';
 
     // Transaction Metadata Box

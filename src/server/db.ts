@@ -13,6 +13,7 @@ import {
 } from '../shared/types';
 import { SEED_PRODUCTS } from '../shared/products';
 import { roundHalfUpPaise } from '../shared/billing';
+import { normalizeProductQuantity } from '../shared/units';
 
 export interface StoredTransaction {
   id: string;
@@ -105,13 +106,13 @@ export function initDatabase(dbPath?: string): Database.Database {
   `);
 
   // Safe migrations for existing databases (run BEFORE index creation on new columns)
-  try { db.exec(`ALTER TABLE products ADD COLUMN barcode TEXT;`); } catch {}
-  try { db.exec(`ALTER TABLE products ADD COLUMN stockQtyMilli INTEGER DEFAULT 50000;`); } catch {}
-  try { db.exec(`ALTER TABLE products ADD COLUMN lowStockThreshold INTEGER DEFAULT 10000;`); } catch {}
-  try { db.exec(`ALTER TABLE products ADD COLUMN purchasePricePaise INTEGER DEFAULT 0;`); } catch {}
-  try { db.exec(`ALTER TABLE products ADD COLUMN category TEXT DEFAULT 'Grocery';`); } catch {}
-  try { db.exec(`ALTER TABLE products ADD COLUMN supplierName TEXT DEFAULT '';`); } catch {}
-  try { db.exec(`ALTER TABLE products ADD COLUMN lastPurchaseDate TEXT;`); } catch {}
+  try { db.exec(`ALTER TABLE products ADD COLUMN barcode TEXT;`); } catch { }
+  try { db.exec(`ALTER TABLE products ADD COLUMN stockQtyMilli INTEGER DEFAULT 50000;`); } catch { }
+  try { db.exec(`ALTER TABLE products ADD COLUMN lowStockThreshold INTEGER DEFAULT 10000;`); } catch { }
+  try { db.exec(`ALTER TABLE products ADD COLUMN purchasePricePaise INTEGER DEFAULT 0;`); } catch { }
+  try { db.exec(`ALTER TABLE products ADD COLUMN category TEXT DEFAULT 'Grocery';`); } catch { }
+  try { db.exec(`ALTER TABLE products ADD COLUMN supplierName TEXT DEFAULT '';`); } catch { }
+  try { db.exec(`ALTER TABLE products ADD COLUMN lastPurchaseDate TEXT;`); } catch { }
 
   // Safe indexes creation
   try {
@@ -123,7 +124,7 @@ export function initDatabase(dbPath?: string): Database.Database {
       CREATE INDEX IF NOT EXISTS idx_transactions_created ON transactions(createdAt);
       CREATE INDEX IF NOT EXISTS idx_stock_movements_prod ON stock_movements(productId);
     `);
-  } catch {}
+  } catch { }
 
   // Seed products if table is empty
   const countRow = db.prepare('SELECT COUNT(*) as count FROM products').get() as { count: number };
@@ -477,12 +478,19 @@ export function createPurchase(
       throw new Error(`Product not found: ${data.productId}`);
     }
 
+    const requestedUnit = (data.unit as any) || prod.baseUnit;
+    const norm = normalizeProductQuantity(data.qtyMilli, requestedUnit, prod);
+    if (norm.error) {
+      throw new Error(`Invalid purchase quantity/unit: ${norm.error}`);
+    }
+
+    const baseQtyMilli = norm.baseQtyMilli;
     const beforeStock = prod.stockQtyMilli ?? 0;
-    const afterStock = beforeStock + data.qtyMilli;
+    const afterStock = beforeStock + baseQtyMilli;
 
     // Calculate weighted average cost basis using exact integer arithmetic:
     // Existing value = beforeStock * existingPurchasePrice
-    // New purchase value = qtyMilli * purchasePricePaise
+    // New purchase value = baseQtyMilli * purchasePricePaise
     const existingCost = prod.purchasePricePaise ?? Math.round(prod.pricePaise * 0.8);
     let weightedCostPaise = data.purchasePricePaise;
     if (beforeStock > 0 && afterStock > 0) {
@@ -521,8 +529,8 @@ export function createPurchase(
       purchaseId,
       prod.id,
       prod.name,
-      data.qtyMilli,
-      unit,
+      baseQtyMilli,
+      prod.baseUnit,
       data.purchasePricePaise,
       totalCostPaise,
       data.supplierName || prod.supplierName || '',
@@ -540,7 +548,7 @@ export function createPurchase(
       movId,
       prod.id,
       prod.name,
-      data.qtyMilli,
+      baseQtyMilli,
       'purchase',
       purchaseId,
       beforeStock,
@@ -552,8 +560,8 @@ export function createPurchase(
       id: purchaseId,
       productId: prod.id,
       productName: prod.name,
-      qtyMilli: data.qtyMilli,
-      unit,
+      qtyMilli: baseQtyMilli,
+      unit: prod.baseUnit,
       purchasePricePaise: data.purchasePricePaise,
       totalCostPaise,
       supplierName: data.supplierName || prod.supplierName,
@@ -987,7 +995,7 @@ export class SqliteDatabaseAdapter implements DatabaseAdapter {
   close(): void {
     try {
       this.db.close();
-    } catch {}
+    } catch { }
   }
 }
 
