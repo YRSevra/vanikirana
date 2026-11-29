@@ -1,34 +1,33 @@
 import { Router, Request, Response } from 'express';
 import Database from 'better-sqlite3';
-import {
-  getAllProducts,
-  getProductById,
-  getProductByBarcode,
-  createProduct,
-  updateProduct,
-  deleteProduct,
-  reduceProductStock,
-  updateProductPrice,
-  saveTransaction,
-  saveTransactionWithAtomicStockDeduction,
-  getTransactions,
-  getTransactionById,
-  createPurchase,
-  getPurchases,
-  createExpense,
-  getExpenses,
-  deleteExpense,
-  getStockMovements,
-  getReorderList,
-  getMonthlyAnalytics,
-} from './db';
+import { DatabaseAdapter } from './db-adapter';
+import { SqliteDatabaseAdapter } from './db';
 import { roundHalfUpPaise } from '../shared/billing';
 import { parseOrder } from '../shared/parser';
-import { BillLine, Product, ExpenseCategory } from '../shared/types';
+import { BillLine, ExpenseCategory } from '../shared/types';
 import { generateInvoicePdf } from '../shared/pdf';
 
-export function createRouter(db: Database.Database): Router {
+export function createRouter(db: Database.Database | DatabaseAdapter): Router {
   const router = Router();
+  const adapter: DatabaseAdapter = (db as any).kind
+    ? (db as DatabaseAdapter)
+    : new SqliteDatabaseAdapter(db as Database.Database);
+
+  // Optional Maintenance Mode Middleware
+  router.use((req: Request, res: Response, next) => {
+    if (process.env.MAINTENANCE_MODE === 'true') {
+      if (req.path === '/health') {
+        return res.json({ ok: true, maintenance: true, database: adapter.kind });
+      }
+      if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) {
+        return res.status(503).json({
+          error: 'Maintenance Mode',
+          message: 'VaniKirana is currently in maintenance mode. Store records are preserved safely.',
+        });
+      }
+    }
+    next();
+  });
 
   // GET /api/health
   router.get('/health', (_req: Request, res: Response) => {
@@ -36,9 +35,9 @@ export function createRouter(db: Database.Database): Router {
   });
 
   // GET /api/products
-  router.get('/products', (_req: Request, res: Response) => {
+  router.get('/products', async (_req: Request, res: Response) => {
     try {
-      const products = getAllProducts(db);
+      const products = await adapter.getAllProducts();
       res.json(products);
     } catch (err: any) {
       res.status(500).json({ error: 'Failed to retrieve products', message: err.message });
@@ -46,10 +45,10 @@ export function createRouter(db: Database.Database): Router {
   });
 
   // GET /api/products/barcode/:barcode
-  router.get('/products/barcode/:barcode', (req: Request, res: Response) => {
+  router.get('/products/barcode/:barcode', async (req: Request, res: Response) => {
     try {
       const barcode = req.params.barcode as string;
-      const product = getProductByBarcode(db, barcode);
+      const product = await adapter.getProductByBarcode(barcode);
       if (!product) {
         return res.status(404).json({
           error: 'Product not found',
@@ -63,7 +62,7 @@ export function createRouter(db: Database.Database): Router {
   });
 
   // POST /api/products (Add new product)
-  router.post('/products', (req: Request, res: Response) => {
+  router.post('/products', async (req: Request, res: Response) => {
     try {
       const {
         name,
@@ -89,7 +88,7 @@ export function createRouter(db: Database.Database): Router {
       }
 
       const id = req.body.id || `p-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Math.random().toString(36).substring(2, 6)}`;
-      const created = createProduct(db, {
+      const created = await adapter.createProduct({
         id,
         name,
         aliases: aliases || [name.toLowerCase()],
@@ -113,7 +112,7 @@ export function createRouter(db: Database.Database): Router {
   });
 
   // PUT /api/products/:id (Update product details, prices, or stock)
-  router.put('/products/:id', (req: Request, res: Response) => {
+  router.put('/products/:id', async (req: Request, res: Response) => {
     const id = req.params.id as string;
     const {
       pricePaise,
@@ -146,7 +145,7 @@ export function createRouter(db: Database.Database): Router {
     }
 
     try {
-      const updated = updateProduct(db, id, {
+      const updated = await adapter.updateProduct(id, {
         ...(pricePaise !== undefined ? { pricePaise } : {}),
         ...(purchasePricePaise !== undefined ? { purchasePricePaise } : {}),
         ...(category !== undefined ? { category } : {}),
@@ -172,10 +171,10 @@ export function createRouter(db: Database.Database): Router {
   });
 
   // DELETE /api/products/:id (Delete product)
-  router.delete('/products/:id', (req: Request, res: Response) => {
+  router.delete('/products/:id', async (req: Request, res: Response) => {
     const id = req.params.id as string;
     try {
-      const deleted = deleteProduct(db, id);
+      const deleted = await adapter.deleteProduct(id);
       if (!deleted) {
         return res.status(404).json({ error: 'Product not found', message: `No product with id '${id}'` });
       }
@@ -186,7 +185,7 @@ export function createRouter(db: Database.Database): Router {
   });
 
   // POST /api/transactions (Atomic bill save & inventory stock reduction)
-  router.post('/transactions', (req: Request, res: Response) => {
+  router.post('/transactions', async (req: Request, res: Response) => {
     const { lines, language, transcript, id: requestedId, allowNegative } = req.body;
 
     // Basic body validations
@@ -225,7 +224,7 @@ export function createRouter(db: Database.Database): Router {
         });
       }
 
-      const product = getProductById(db, line.productId);
+      const product = await adapter.getProductById(line.productId);
       if (!product) {
         return res.status(400).json({
           error: 'Product not found',
@@ -268,8 +267,7 @@ export function createRouter(db: Database.Database): Router {
     const txId = requestedId || `tx_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
 
     try {
-      const saved = saveTransactionWithAtomicStockDeduction(
-        db,
+      const saved = await adapter.saveTransactionWithAtomicStockDeduction(
         {
           id: txId,
           transcript,
@@ -297,10 +295,10 @@ export function createRouter(db: Database.Database): Router {
   });
 
   // GET /api/transactions
-  router.get('/transactions', (req: Request, res: Response) => {
+  router.get('/transactions', async (req: Request, res: Response) => {
     try {
       const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 50;
-      const transactions = getTransactions(db, limit);
+      const transactions = await adapter.getTransactions(limit);
       res.json(transactions);
     } catch (err: any) {
       res.status(500).json({ error: 'Failed to retrieve transactions', message: err.message });
@@ -308,9 +306,9 @@ export function createRouter(db: Database.Database): Router {
   });
 
   // GET /api/transactions/:id
-  router.get('/transactions/:id', (req: Request, res: Response) => {
+  router.get('/transactions/:id', async (req: Request, res: Response) => {
     try {
-      const tx = getTransactionById(db, req.params.id as string);
+      const tx = await adapter.getTransactionById(req.params.id as string);
       if (!tx) {
         return res.status(404).json({ error: 'Transaction not found', message: `No transaction with id '${req.params.id}'` });
       }
@@ -321,9 +319,9 @@ export function createRouter(db: Database.Database): Router {
   });
 
   // GET /api/transactions/:id/pdf
-  router.get('/transactions/:id/pdf', (req: Request, res: Response) => {
+  router.get('/transactions/:id/pdf', async (req: Request, res: Response) => {
     try {
-      const tx = getTransactionById(db, req.params.id as string);
+      const tx = await adapter.getTransactionById(req.params.id as string);
       if (!tx) {
         return res.status(404).json({ error: 'Transaction not found', message: `No transaction with id '${req.params.id}'` });
       }
@@ -347,7 +345,7 @@ export function createRouter(db: Database.Database): Router {
   });
 
   // POST /api/purchases (Record new goods received & increase inventory)
-  router.post('/purchases', (req: Request, res: Response) => {
+  router.post('/purchases', async (req: Request, res: Response) => {
     try {
       const { productId, qtyMilli, unit, purchasePricePaise, supplierName, purchaseDate, notes } = req.body;
 
@@ -365,7 +363,7 @@ export function createRouter(db: Database.Database): Router {
         return res.status(400).json({ error: 'Invalid price', message: 'purchasePricePaise must be a non-negative integer' });
       }
 
-      const purchase = createPurchase(db, {
+      const purchase = await adapter.createPurchase({
         productId,
         qtyMilli: qty,
         unit: unit || 'packet',
@@ -382,13 +380,13 @@ export function createRouter(db: Database.Database): Router {
   });
 
   // GET /api/purchases
-  router.get('/purchases', (req: Request, res: Response) => {
+  router.get('/purchases', async (req: Request, res: Response) => {
     try {
       const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 100;
       const month = req.query.month as string | undefined;
       const productId = req.query.productId as string | undefined;
 
-      const purchases = getPurchases(db, { limit, month, productId });
+      const purchases = await adapter.getPurchases({ limit, month, productId });
       res.json(purchases);
     } catch (err: any) {
       res.status(500).json({ error: 'Failed to retrieve purchases', message: err.message });
@@ -396,7 +394,7 @@ export function createRouter(db: Database.Database): Router {
   });
 
   // POST /api/expenses (Record shop operating expense)
-  router.post('/expenses', (req: Request, res: Response) => {
+  router.post('/expenses', async (req: Request, res: Response) => {
     try {
       const { amountPaise, category, expenseDate, description, paymentMethod } = req.body;
 
@@ -423,7 +421,7 @@ export function createRouter(db: Database.Database): Router {
         return res.status(400).json({ error: 'Invalid description', message: 'Expense description is required' });
       }
 
-      const expense = createExpense(db, {
+      const expense = await adapter.createExpense({
         amountPaise: amount,
         category,
         expenseDate: expenseDate || new Date().toISOString().substring(0, 10),
@@ -438,13 +436,13 @@ export function createRouter(db: Database.Database): Router {
   });
 
   // GET /api/expenses
-  router.get('/expenses', (req: Request, res: Response) => {
+  router.get('/expenses', async (req: Request, res: Response) => {
     try {
       const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 100;
       const month = req.query.month as string | undefined;
       const category = req.query.category as string | undefined;
 
-      const expenses = getExpenses(db, { limit, month, category });
+      const expenses = await adapter.getExpenses({ limit, month, category });
       res.json(expenses);
     } catch (err: any) {
       res.status(500).json({ error: 'Failed to retrieve expenses', message: err.message });
@@ -452,10 +450,10 @@ export function createRouter(db: Database.Database): Router {
   });
 
   // DELETE /api/expenses/:id
-  router.delete('/expenses/:id', (req: Request, res: Response) => {
+  router.delete('/expenses/:id', async (req: Request, res: Response) => {
     try {
       const id = req.params.id as string;
-      const deleted = deleteExpense(db, id);
+      const deleted = await adapter.deleteExpense(id);
       if (!deleted) {
         return res.status(404).json({ error: 'Expense not found', message: `No expense with id '${id}'` });
       }
@@ -466,9 +464,9 @@ export function createRouter(db: Database.Database): Router {
   });
 
   // GET /api/inventory/reorder (Smart low-stock replenishment reorder list)
-  router.get('/inventory/reorder', (_req: Request, res: Response) => {
+  router.get('/inventory/reorder', async (_req: Request, res: Response) => {
     try {
-      const reorderList = getReorderList(db);
+      const reorderList = await adapter.getReorderList();
       res.json(reorderList);
     } catch (err: any) {
       res.status(500).json({ error: 'Failed to retrieve reorder list', message: err.message });
@@ -476,11 +474,11 @@ export function createRouter(db: Database.Database): Router {
   });
 
   // GET /api/inventory/movements (Stock movement audit trail)
-  router.get('/inventory/movements', (req: Request, res: Response) => {
+  router.get('/inventory/movements', async (req: Request, res: Response) => {
     try {
       const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 100;
       const productId = req.query.productId as string | undefined;
-      const movements = getStockMovements(db, { limit, productId });
+      const movements = await adapter.getStockMovements({ limit, productId });
       res.json(movements);
     } catch (err: any) {
       res.status(500).json({ error: 'Failed to retrieve stock movements', message: err.message });
@@ -488,10 +486,10 @@ export function createRouter(db: Database.Database): Router {
   });
 
   // GET /api/analytics/monthly (Monthly P&L, COGS, Sales, Expenses, Inventory Value)
-  router.get('/analytics/monthly', (req: Request, res: Response) => {
+  router.get('/analytics/monthly', async (req: Request, res: Response) => {
     try {
       const month = (req.query.month as string) || new Date().toISOString().substring(0, 7);
-      const analytics = getMonthlyAnalytics(db, month);
+      const analytics = await adapter.getMonthlyAnalytics(month);
       res.json(analytics);
     } catch (err: any) {
       res.status(500).json({ error: 'Failed to calculate analytics', message: err.message });
@@ -499,7 +497,7 @@ export function createRouter(db: Database.Database): Router {
   });
 
   // GET /api/reports/export-csv (Export sales, inventory, expenses, profit-loss)
-  router.get('/reports/export-csv', (req: Request, res: Response) => {
+  router.get('/reports/export-csv', async (req: Request, res: Response) => {
     try {
       const type = (req.query.type as string) || 'sales';
       const month = (req.query.month as string) || new Date().toISOString().substring(0, 7);
@@ -508,26 +506,26 @@ export function createRouter(db: Database.Database): Router {
       let filename = `VaniKirana_${type}_${month}.csv`;
 
       if (type === 'sales') {
-        const txs = getTransactions(db, 500).filter((t) => t.createdAt.startsWith(month));
+        const txs = (await adapter.getTransactions(500)).filter((t) => t.createdAt.startsWith(month));
         csv = 'Transaction ID,Date & Time,Item Count,Total Amount (₹),Items\n';
         for (const t of txs) {
           const itemSummary = t.lines.map((l: any) => `${l.name} (${l.qtyMilli / 1000} ${l.unit})`).join('; ');
           csv += `"${t.id}","${t.createdAt}",${t.itemCount},${(t.totalPaise / 100).toFixed(2)},"${itemSummary.replace(/"/g, '""')}"\n`;
         }
       } else if (type === 'inventory') {
-        const products = getAllProducts(db);
+        const products = await adapter.getAllProducts();
         csv = 'Product ID,Name,Category,Barcode,Base Unit,Selling Price (₹),Purchase Price (₹),Stock Quantity,Min Threshold,Supplier\n';
         for (const p of products) {
           csv += `"${p.id}","${p.name.replace(/"/g, '""')}","${p.category || 'Grocery'}","${p.barcode || ''}","${p.baseUnit}",${(p.pricePaise / 100).toFixed(2)},${((p.purchasePricePaise || 0) / 100).toFixed(2)},${(p.stockQtyMilli ?? 0) / 1000},${(p.lowStockThreshold ?? 0) / 1000},"${(p.supplierName || '').replace(/"/g, '""')}"\n`;
         }
       } else if (type === 'expenses') {
-        const expenses = getExpenses(db, { month, limit: 500 });
+        const expenses = await adapter.getExpenses({ month, limit: 500 });
         csv = 'Expense ID,Date,Category,Description,Payment Method,Amount (₹)\n';
         for (const e of expenses) {
           csv += `"${e.id}","${e.expenseDate}","${e.category}","${e.description.replace(/"/g, '""')}","${e.paymentMethod}",${(e.amountPaise / 100).toFixed(2)}\n`;
         }
       } else if (type === 'profit-loss') {
-        const analytics = getMonthlyAnalytics(db, month);
+        const analytics = await adapter.getMonthlyAnalytics(month);
         csv = 'Metric,Value (₹),Notes\n';
         csv += `Period,${analytics.period},\n`;
         csv += `Total Sales Revenue,${(analytics.salesRevenuePaise / 100).toFixed(2)},Gross billing revenue\n`;
@@ -549,13 +547,13 @@ export function createRouter(db: Database.Database): Router {
   });
 
   // POST /api/parse (convenience parser endpoint)
-  router.post('/parse', (req: Request, res: Response) => {
+  router.post('/parse', async (req: Request, res: Response) => {
     const { text } = req.body;
     if (typeof text !== 'string') {
       return res.status(400).json({ error: 'Invalid text', message: 'text must be a string' });
     }
 
-    const products = getAllProducts(db);
+    const products = await adapter.getAllProducts();
     const parsed = parseOrder(text, products);
     res.json({ ok: true, lines: parsed });
   });

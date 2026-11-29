@@ -11,11 +11,12 @@
     "seed": "tsx src/server/seed.ts",
     "build:client": "vite build",
     "build:server": "tsc -p tsconfig.server.json && node -e \"fs.writeFileSync('dist/server/package.json', JSON.stringify({type:'commonjs'}))\"",
-    "build": "vite build && tsc -p tsconfig.server.json",
+    "build": "vite build && tsc -p tsconfig.server.json && node -e \"fs.writeFileSync('dist/server/package.json', JSON.stringify({type:'commonjs'}))\"",
     "start": "node dist/server/server/index.js",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@libsql/client": "^0.18.0",
     "better-sqlite3": "^13.2.0",
     "cors": "^2.8.6",
     "express": "^5.3.0",

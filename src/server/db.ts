@@ -896,3 +896,126 @@ export function getMonthlyAnalytics(db: Database.Database, month: string): Month
     expenseBreakdown,
   };
 }
+
+import type { DatabaseAdapter } from './db-adapter';
+export type { DatabaseAdapter };
+
+export class SqliteDatabaseAdapter implements DatabaseAdapter {
+  kind = 'sqlite' as const;
+  public db: Database.Database;
+
+  constructor(dbOrPath?: Database.Database | string) {
+    if (typeof dbOrPath === 'string' || !dbOrPath) {
+      this.db = initDatabase(typeof dbOrPath === 'string' ? dbOrPath : undefined);
+    } else {
+      this.db = dbOrPath;
+    }
+  }
+
+  async getAllProducts(): Promise<Product[]> {
+    return getAllProducts(this.db);
+  }
+
+  async getProductById(id: string): Promise<Product | null> {
+    return getProductById(this.db, id);
+  }
+
+  async getProductByBarcode(barcode: string): Promise<Product | null> {
+    return getProductByBarcode(this.db, barcode);
+  }
+
+  async createProduct(p: Product): Promise<Product> {
+    return createProduct(this.db, p);
+  }
+
+  async updateProduct(id: string, updates: Partial<Product>): Promise<Product | null> {
+    return updateProduct(this.db, id, updates);
+  }
+
+  async deleteProduct(id: string): Promise<boolean> {
+    return deleteProduct(this.db, id);
+  }
+
+  async reduceProductStock(items: { productId: string; qtyMilli: number }[], allowNegative = false): Promise<void> {
+    reduceProductStock(this.db, items, allowNegative);
+  }
+
+  async updateProductPrice(id: string, pricePaise: number): Promise<Product | null> {
+    return updateProductPrice(this.db, id, pricePaise);
+  }
+
+  async saveTransaction(tx: any): Promise<StoredTransaction> {
+    return saveTransaction(this.db, tx);
+  }
+
+  async saveTransactionWithAtomicStockDeduction(
+    tx: any,
+    options?: { allowNegative?: boolean }
+  ): Promise<StoredTransaction> {
+    return saveTransactionWithAtomicStockDeduction(this.db, tx, options);
+  }
+
+  async getTransactions(limit?: number): Promise<any[]> {
+    return getTransactions(this.db, limit);
+  }
+
+  async getTransactionById(id: string): Promise<any | null> {
+    return getTransactionById(this.db, id);
+  }
+
+  async createPurchase(data: any): Promise<Purchase> {
+    return createPurchase(this.db, data);
+  }
+
+  async getPurchases(options?: any): Promise<Purchase[]> {
+    return getPurchases(this.db, options);
+  }
+
+  async createExpense(data: any): Promise<Expense> {
+    return createExpense(this.db, data);
+  }
+
+  async getExpenses(options?: any): Promise<Expense[]> {
+    return getExpenses(this.db, options);
+  }
+
+  async deleteExpense(id: string): Promise<boolean> {
+    return deleteExpense(this.db, id);
+  }
+
+  async getStockMovements(options?: any): Promise<StockMovement[]> {
+    return getStockMovements(this.db, options);
+  }
+
+  async getReorderList(): Promise<ReorderItem[]> {
+    return getReorderList(this.db);
+  }
+
+  async getMonthlyAnalytics(month: string): Promise<MonthlyAnalytics> {
+    return getMonthlyAnalytics(this.db, month);
+  }
+
+  close(): void {
+    try {
+      this.db.close();
+    } catch {}
+  }
+}
+
+import { TursoDatabaseAdapter } from './db-turso';
+export { TursoDatabaseAdapter };
+
+export function getDatabaseAdapter(options?: {
+  tursoUrl?: string;
+  tursoAuthToken?: string;
+  sqlitePath?: string;
+}): DatabaseAdapter {
+  const tursoUrl = options?.tursoUrl || process.env.TURSO_DATABASE_URL;
+  const tursoAuthToken = options?.tursoAuthToken || process.env.TURSO_AUTH_TOKEN;
+
+  if (tursoUrl) {
+    return new TursoDatabaseAdapter({ url: tursoUrl, authToken: tursoAuthToken });
+  }
+
+  return new SqliteDatabaseAdapter(options?.sqlitePath);
+}

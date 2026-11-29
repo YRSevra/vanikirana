@@ -1,6 +1,6 @@
 # Multi-stage Dockerfile for VaniKirana
 # Stage 1: Build client and server
-FROM node:20-bookworm-slim AS builder
+FROM node:22-bookworm-slim AS builder
 
 WORKDIR /app
 
@@ -17,7 +17,7 @@ RUN npm run build
 RUN npm prune --production
 
 # Stage 2: Minimal Production Runtime
-FROM node:20-bookworm-slim AS runner
+FROM node:22-bookworm-slim AS runner
 
 WORKDIR /app
 
@@ -26,6 +26,7 @@ RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
 
 ENV NODE_ENV=production
 ENV PORT=8080
+ENV HOST=0.0.0.0
 ENV DB_PATH=/app/data/vanikirana.db
 
 # Create directory for SQLite persistence volume
