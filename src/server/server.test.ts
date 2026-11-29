@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import httpMocks from 'node-mocks-http';
 import { createApp } from './index';
 import { Express } from 'express';
@@ -394,6 +394,82 @@ describe('VaniKirana Backend API Integration Tests', () => {
       const str = typeof raw === 'string' ? raw : raw.toString('binary');
       expect(str.startsWith('%PDF-1.4')).toBe(true);
       expect(str.includes('%%EOF')).toBe(true);
+    });
+  });
+
+  describe('Store Access Code Protection (Phase 6 Security Guard)', () => {
+    let protectedApp: Express;
+
+    beforeEach(() => {
+      process.env.STORE_ACCESS_CODE = 'kirana-secret-1234';
+      const instance = createApp(':memory:');
+      protectedApp = instance.app;
+    });
+
+    afterEach(() => {
+      delete process.env.STORE_ACCESS_CODE;
+    });
+
+    function dispatchProtected(options: httpMocks.RequestOptions): Promise<httpMocks.MockResponse<any>> {
+      return new Promise((resolve) => {
+        const req = httpMocks.createRequest(options);
+        const res = httpMocks.createResponse({
+          eventEmitter: require('events').EventEmitter,
+        });
+        res.on('end', () => resolve(res));
+        (protectedApp as any).handle(req, res);
+      });
+    }
+
+    it('allows read-only GET requests without store access code', async () => {
+      const res = await dispatchProtected({ method: 'GET', url: '/api/products' });
+      expect(res.statusCode).toBe(200);
+    });
+
+    it('blocks mutating POST request without store access code returning HTTP 401', async () => {
+      const res = await dispatchProtected({
+        method: 'POST',
+        url: '/api/transactions',
+        body: {
+          transcript: 'Do kilo aata',
+          language: 'hi',
+          lines: [{ productId: 'p-aata', qtyMilli: 2000, unit: 'kg' }],
+        },
+      });
+      expect(res.statusCode).toBe(401);
+      const data = JSON.parse(res._getData());
+      expect(data.error).toBe('Unauthorized');
+    });
+
+    it('allows mutating POST request when correct x-store-access-code header is provided', async () => {
+      const res = await dispatchProtected({
+        method: 'POST',
+        url: '/api/transactions',
+        headers: {
+          'x-store-access-code': 'kirana-secret-1234',
+        },
+        body: {
+          transcript: 'Do kilo aata',
+          language: 'hi',
+          lines: [{ productId: 'p-aata', qtyMilli: 2000, unit: 'kg' }],
+        },
+      });
+      expect(res.statusCode).toBe(201);
+      const data = JSON.parse(res._getData());
+      expect(data.ok).toBe(true);
+    });
+
+    it('allows mutating request when access_code query parameter is provided', async () => {
+      const res = await dispatchProtected({
+        method: 'POST',
+        url: '/api/transactions?access_code=kirana-secret-1234',
+        body: {
+          transcript: 'Do kilo aata',
+          language: 'hi',
+          lines: [{ productId: 'p-aata', qtyMilli: 2000, unit: 'kg' }],
+        },
+      });
+      expect(res.statusCode).toBe(201);
     });
   });
 });

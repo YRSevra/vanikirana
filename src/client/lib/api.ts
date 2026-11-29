@@ -10,6 +10,41 @@ import {
 
 const API_BASE = '/api';
 
+export function getStoreAccessCode(): string | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    const urlParams = new URLSearchParams(window.location.search);
+    const codeFromUrl = urlParams.get('access_code');
+    if (codeFromUrl) {
+      sessionStorage.setItem('vanikirana_access_code', codeFromUrl);
+      return codeFromUrl;
+    }
+    return sessionStorage.getItem('vanikirana_access_code') || localStorage.getItem('vanikirana_access_code');
+  } catch {
+    return null;
+  }
+}
+
+export function setStoreAccessCode(code: string | null): void {
+  try {
+    if (code) {
+      sessionStorage.setItem('vanikirana_access_code', code);
+    } else {
+      sessionStorage.removeItem('vanikirana_access_code');
+      localStorage.removeItem('vanikirana_access_code');
+    }
+  } catch {}
+}
+
+function getAuthHeaders(): Record<string, string> {
+  const code = getStoreAccessCode();
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (code) {
+    headers['x-store-access-code'] = code;
+  }
+  return headers;
+}
+
 export async function checkHealth(): Promise<boolean> {
   try {
     const res = await fetch(`${API_BASE}/health`);
@@ -31,7 +66,7 @@ export async function fetchProducts(): Promise<Product[]> {
 export async function updateProductPrice(id: string, pricePaise: number): Promise<Product> {
   const res = await fetch(`${API_BASE}/products/${id}`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders(),
     body: JSON.stringify({ pricePaise }),
   });
   if (!res.ok) {
@@ -54,7 +89,7 @@ export async function createTransaction(payload: {
 }): Promise<any> {
   const res = await fetch(`${API_BASE}/transactions`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders(),
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
@@ -84,7 +119,7 @@ export async function fetchProductByBarcode(barcode: string): Promise<Product | 
 export async function createProduct(product: Partial<Product>): Promise<Product> {
   const res = await fetch(`${API_BASE}/products`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders(),
     body: JSON.stringify(product),
   });
   if (!res.ok) {
@@ -97,7 +132,7 @@ export async function createProduct(product: Partial<Product>): Promise<Product>
 export async function updateProduct(id: string, updates: Partial<Product>): Promise<Product> {
   const res = await fetch(`${API_BASE}/products/${id}`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders(),
     body: JSON.stringify(updates),
   });
   if (!res.ok) {
@@ -110,6 +145,7 @@ export async function updateProduct(id: string, updates: Partial<Product>): Prom
 export async function deleteProduct(id: string): Promise<boolean> {
   const res = await fetch(`${API_BASE}/products/${id}`, {
     method: 'DELETE',
+    headers: getAuthHeaders(),
   });
   if (!res.ok) {
     const err = await res.json();
@@ -120,7 +156,10 @@ export async function deleteProduct(id: string): Promise<boolean> {
 }
 
 export function getTransactionPdfUrl(id: string): string {
-  return `${API_BASE}/transactions/${id}/pdf`;
+  const code = getStoreAccessCode();
+  return code
+    ? `${API_BASE}/transactions/${id}/pdf?access_code=${encodeURIComponent(code)}`
+    : `${API_BASE}/transactions/${id}/pdf`;
 }
 
 export async function fetchPurchases(options: { month?: string; productId?: string; limit?: number } = {}): Promise<Purchase[]> {
@@ -147,7 +186,7 @@ export async function createPurchase(payload: {
 }): Promise<Purchase> {
   const res = await fetch(`${API_BASE}/purchases`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders(),
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
@@ -180,7 +219,7 @@ export async function createExpense(payload: {
 }): Promise<Expense> {
   const res = await fetch(`${API_BASE}/expenses`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders(),
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
@@ -194,6 +233,7 @@ export async function createExpense(payload: {
 export async function deleteExpense(id: string): Promise<boolean> {
   const res = await fetch(`${API_BASE}/expenses/${id}`, {
     method: 'DELETE',
+    headers: getAuthHeaders(),
   });
   if (!res.ok) {
     const err = await res.json();
@@ -233,5 +273,7 @@ export async function fetchMonthlyAnalytics(month?: string): Promise<MonthlyAnal
 
 export function getExportCsvUrl(type: 'sales' | 'inventory' | 'expenses' | 'profit-loss', month?: string): string {
   const m = month || new Date().toISOString().substring(0, 7);
-  return `${API_BASE}/reports/export-csv?type=${type}&month=${encodeURIComponent(m)}`;
+  const code = getStoreAccessCode();
+  const base = `${API_BASE}/reports/export-csv?type=${type}&month=${encodeURIComponent(m)}`;
+  return code ? `${base}&access_code=${encodeURIComponent(code)}` : base;
 }
