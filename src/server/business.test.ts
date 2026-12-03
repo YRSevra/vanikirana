@@ -378,7 +378,7 @@ describe('VaniKirana 2.0 — Business Management & Smart Inventory Tests', () =>
 
   describe('Phase 6: Monthly Business Analytics & Profit Formulas', () => {
     it('accurately calculates Sales, COGS, Gross Profit, Expenses, and Net Profit', () => {
-      const currentMonth = '2026-11';
+      const currentMonth = new Date().toISOString().substring(0, 7);
 
       // 1. Sale: 10 kg Sugar (selling price ₹45/kg = 4500 paise, cost ₹38/kg = 3800 paise)
       // Revenue = 45000 paise (₹450). COGS = 38000 paise (₹380).

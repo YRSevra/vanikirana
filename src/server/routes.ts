@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import crypto from 'crypto';
 import Database from 'better-sqlite3';
 import { DatabaseAdapter } from './db-adapter';
 import { SqliteDatabaseAdapter } from './db';
@@ -8,33 +9,40 @@ import { BillLine, ExpenseCategory, Unit } from '../shared/types';
 import { generateInvoicePdf } from '../shared/pdf';
 import { normalizeProductQuantity } from '../shared/units';
 
+function getConfiguredAccessCode(): string {
+  return (process.env.STORE_ACCESS_CODE || '').trim();
+}
+
+function isValidAccessCode(provided: string, expected: string): boolean {
+  if (!provided || !expected) return false;
+  const a = Buffer.from(provided, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function extractProvidedAccessCode(req: Request): string {
+  const headerCode = req.headers['x-store-access-code'];
+  if (typeof headerCode === 'string' && headerCode.trim()) {
+    return headerCode.trim();
+  }
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader === 'string' && /^Bearer\s+/i.test(authHeader)) {
+    return authHeader.replace(/^Bearer\s+/i, '').trim();
+  }
+  return '';
+}
+
 export function createRouter(db: Database.Database | DatabaseAdapter): Router {
   const router = Router();
   const adapter: DatabaseAdapter = (db as any).kind
     ? (db as DatabaseAdapter)
     : new SqliteDatabaseAdapter(db as Database.Database);
 
-  // Store Access Guard Middleware (Phase 6: Security & Public Demo Guard)
-  const storeAccessCode = process.env.STORE_ACCESS_CODE;
-  if (!storeAccessCode) {
+  // Store Access Guard startup warning if running open
+  if (!getConfiguredAccessCode()) {
     console.warn('[SECURITY WARNING] RUNNING IN OPEN DEMO MODE - MUTATIONS UNPROTECTED');
   }
-
-  router.use((req: Request, res: Response, next) => {
-    if (storeAccessCode && ['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) {
-      const providedCode =
-        req.headers['x-store-access-code'] ||
-        req.query.access_code ||
-        (req.headers.authorization && req.headers.authorization.replace(/^Bearer\s+/i, ''));
-      if (providedCode !== storeAccessCode) {
-        return res.status(401).json({
-          error: 'Unauthorized',
-          message: 'Valid store access code required for mutating operations',
-        });
-      }
-    }
-    next();
-  });
 
   // Optional Maintenance Mode Middleware
   router.use((req: Request, res: Response, next) => {
@@ -55,6 +63,75 @@ export function createRouter(db: Database.Database | DatabaseAdapter): Router {
   // GET /api/health
   router.get('/health', (_req: Request, res: Response) => {
     res.json({ ok: true });
+  });
+
+  // GET /api/auth/status (Safe read-only status check; never reveals credentials)
+  router.get('/auth/status', (req: Request, res: Response) => {
+    const storeAccessCode = getConfiguredAccessCode();
+    const isDemoEnv = process.env.PUBLIC_DEMO_MODE === 'true';
+
+    if (!storeAccessCode) {
+      return res.json({
+        requiresAccessCode: false,
+        authorized: true,
+        demoMode: true,
+      });
+    }
+
+    const providedCode = extractProvidedAccessCode(req);
+    return res.json({
+      requiresAccessCode: true,
+      authorized: isValidAccessCode(providedCode, storeAccessCode),
+      demoMode: isDemoEnv,
+    });
+  });
+
+  // POST /api/auth/verify (Validates user-entered store access code via body or header)
+  router.post('/auth/verify', (req: Request, res: Response) => {
+    const storeAccessCode = getConfiguredAccessCode();
+    const isDemoEnv = process.env.PUBLIC_DEMO_MODE === 'true';
+
+    if (!storeAccessCode) {
+      return res.json({
+        ok: true,
+        requiresAccessCode: false,
+        authorized: true,
+        demoMode: true,
+      });
+    }
+
+    const bodyCode = typeof req.body?.accessCode === 'string' ? req.body.accessCode.trim() : '';
+    const providedCode = bodyCode || extractProvidedAccessCode(req);
+
+    if (isValidAccessCode(providedCode, storeAccessCode)) {
+      return res.json({
+        ok: true,
+        requiresAccessCode: true,
+        authorized: true,
+        demoMode: isDemoEnv,
+      });
+    }
+
+    return res.status(401).json({
+      ok: false,
+      error: 'Unauthorized',
+      message: 'Invalid store access code. Please verify and try again.',
+    });
+  });
+
+  // Store Access Guard Middleware (protects all subsequent mutating endpoints)
+  router.use((req: Request, res: Response, next) => {
+    const storeAccessCode = getConfiguredAccessCode();
+    if (storeAccessCode && ['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) {
+      const providedCode = extractProvidedAccessCode(req);
+      if (!isValidAccessCode(providedCode, storeAccessCode)) {
+        return res.status(401).json({
+          error: 'Unauthorized',
+          message: 'Valid store access code required for mutating operations',
+        });
+      }
+    }
+    next();
   });
 
   // GET /api/products

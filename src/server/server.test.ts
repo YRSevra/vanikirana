@@ -459,7 +459,61 @@ describe('VaniKirana Backend API Integration Tests', () => {
       expect(data.ok).toBe(true);
     });
 
-    it('allows mutating request when access_code query parameter is provided', async () => {
+    it('reports open demo mode on /api/auth/status when STORE_ACCESS_CODE is unset', async () => {
+      delete process.env.STORE_ACCESS_CODE;
+      const res = await dispatch({ method: 'GET', url: '/api/auth/status' });
+      expect(res.statusCode).toBe(200);
+      expect(JSON.parse(res._getData())).toEqual({
+        requiresAccessCode: false,
+        authorized: true,
+        demoMode: true,
+      });
+    });
+
+    it('reports locked and unlocked states on /api/auth/status when STORE_ACCESS_CODE is set', async () => {
+      const unauthRes = await dispatchProtected({ method: 'GET', url: '/api/auth/status' });
+      expect(unauthRes.statusCode).toBe(200);
+      expect(JSON.parse(unauthRes._getData())).toEqual({
+        requiresAccessCode: true,
+        authorized: false,
+        demoMode: false,
+      });
+
+      const authRes = await dispatchProtected({
+        method: 'GET',
+        url: '/api/auth/status',
+        headers: { 'x-store-access-code': 'kirana-secret-1234' },
+      });
+      expect(authRes.statusCode).toBe(200);
+      expect(JSON.parse(authRes._getData())).toEqual({
+        requiresAccessCode: true,
+        authorized: true,
+        demoMode: false,
+      });
+    });
+
+    it('validates access code via POST /api/auth/verify and rejects invalid codes', async () => {
+      const badRes = await dispatchProtected({
+        method: 'POST',
+        url: '/api/auth/verify',
+        body: { accessCode: 'wrong-code' },
+      });
+      expect(badRes.statusCode).toBe(401);
+
+      const goodRes = await dispatchProtected({
+        method: 'POST',
+        url: '/api/auth/verify',
+        body: { accessCode: 'kirana-secret-1234' },
+      });
+      expect(goodRes.statusCode).toBe(200);
+      expect(JSON.parse(goodRes._getData())).toMatchObject({
+        ok: true,
+        authorized: true,
+        requiresAccessCode: true,
+      });
+    });
+
+    it('does not accept access codes in URL query parameters to prevent secret leakage', async () => {
       const res = await dispatchProtected({
         method: 'POST',
         url: '/api/transactions?access_code=kirana-secret-1234',
@@ -469,7 +523,7 @@ describe('VaniKirana Backend API Integration Tests', () => {
           lines: [{ productId: 'p-aata', qtyMilli: 2000, unit: 'kg' }],
         },
       });
-      expect(res.statusCode).toBe(201);
+      expect(res.statusCode).toBe(401);
     });
   });
 });

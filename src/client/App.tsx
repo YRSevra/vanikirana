@@ -12,6 +12,7 @@ import { ReorderListView } from './components/ReorderListView';
 import { AnalyticsView } from './components/AnalyticsView';
 import { BillModal } from './components/BillModal';
 import { BarcodeScannerModal } from './components/BarcodeScannerModal';
+import { AccessCodeModal } from './components/AccessCodeModal';
 import { VoiceRecognitionController, SupportedLanguage } from './lib/speechRecognition';
 import { initHardwareBarcodeListener } from './lib/barcodeScanner';
 import { formatBillAnnouncement, speakText, stopSpeaking } from './lib/speechSynthesis';
@@ -25,6 +26,9 @@ import {
   deleteProduct as apiDeleteProduct,
   fetchProductByBarcode,
   fetchReorderList,
+  fetchAuthStatus,
+  setStoreAccessCode,
+  AuthStatus,
 } from './lib/api';
 import { SEED_PRODUCTS } from '../shared/products';
 import { parseOrder } from '../shared/parser';
@@ -72,9 +76,13 @@ export const App: React.FC = () => {
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
+  const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
+  const [isAccessModalOpen, setIsAccessModalOpen] = useState(false);
+  const [accessModalReason, setAccessModalReason] = useState<string | null>(null);
 
   // Speech Recognition Controller Reference
   const voiceCtrlRef = useRef<VoiceRecognitionController | null>(null);
+  const pendingSaveAfterUnlockRef = useRef(false);
 
   // Active Session Lookup
   const activeSession = useMemo(() => {
@@ -92,6 +100,22 @@ export const App: React.FC = () => {
       });
 
     loadHistory();
+
+    fetchAuthStatus()
+      .then((status) => setAuthStatus(status))
+      .catch(() => {});
+
+    const handleUnauthorized = (e: Event) => {
+      const detail = (e as CustomEvent<{ message?: string }>).detail;
+      setAuthStatus((prev) => ({
+        requiresAccessCode: true,
+        authorized: false,
+        demoMode: prev?.demoMode ?? false,
+      }));
+      setAccessModalReason(detail?.message || null);
+      setIsAccessModalOpen(true);
+    };
+    window.addEventListener('vanikirana:unauthorized', handleUnauthorized);
 
     // Check for demo URL parameter e.g. ?order=golden or ?tab=inventory
     try {
@@ -139,6 +163,10 @@ export const App: React.FC = () => {
     } catch {
       // Ignore URL parsing errors
     }
+
+    return () => {
+      window.removeEventListener('vanikirana:unauthorized', handleUnauthorized);
+    };
   }, []);
 
   const loadHistory = async () => {
@@ -443,7 +471,13 @@ export const App: React.FC = () => {
         }
       });
     } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to save transaction');
+      if (err?.status === 401) {
+        pendingSaveAfterUnlockRef.current = true;
+        setAccessModalReason('Enter your store access code to confirm & save this bill.');
+        setIsAccessModalOpen(true);
+      } else {
+        setErrorMessage(err.message || 'Failed to save transaction');
+      }
     } finally {
       setIsSaving(false);
     }
@@ -558,6 +592,18 @@ export const App: React.FC = () => {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         reorderCount={reorderCount}
+        authStatus={authStatus}
+        onOpenAccessModal={() => {
+          pendingSaveAfterUnlockRef.current = false;
+          setAccessModalReason(null);
+          setIsAccessModalOpen(true);
+        }}
+        onLockStore={() => {
+          setStoreAccessCode(null);
+          setAuthStatus((prev) =>
+            prev ? { ...prev, authorized: false } : { requiresAccessCode: true, authorized: false, demoMode: false }
+          );
+        }}
       />
 
       {/* Main Content Area */}
@@ -757,6 +803,30 @@ export const App: React.FC = () => {
         transaction={viewingTx}
         onClose={() => setViewingTx(null)}
         initialFormat={viewingFormat}
+      />
+
+      {/* Store Access Code Modal */}
+      <AccessCodeModal
+        isOpen={isAccessModalOpen}
+        onClose={() => {
+          pendingSaveAfterUnlockRef.current = false;
+          setIsAccessModalOpen(false);
+        }}
+        reasonMessage={accessModalReason}
+        onVerified={() => {
+          setIsAccessModalOpen(false);
+          setAccessModalReason(null);
+          setErrorMessage(null);
+          setAuthStatus((prev) => ({
+            requiresAccessCode: prev?.requiresAccessCode ?? true,
+            authorized: true,
+            demoMode: prev?.demoMode ?? false,
+          }));
+          if (pendingSaveAfterUnlockRef.current) {
+            pendingSaveAfterUnlockRef.current = false;
+            handleConfirmSave();
+          }
+        }}
       />
     </div>
   );

@@ -388,7 +388,7 @@ describe('Turso (LibSQL) Cloud Database Adapter Tests', () => {
 
   describe('Monthly Analytics & Profit Formulas', () => {
     it('computes Sales, COGS, Gross Profit, Operating Expenses, and Net Profit accurately', async () => {
-      const month = '2026-11';
+      const month = new Date().toISOString().substring(0, 7);
 
       // 1. Log a sale: 10 kg Aata @ ₹42/kg = ₹420 (42000 paise). Cost is ~₹33.60/kg = ₹336 (33600 paise)
       await adapter.saveTransactionWithAtomicStockDeduction({

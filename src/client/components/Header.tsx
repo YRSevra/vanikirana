@@ -12,10 +12,13 @@ import {
   Receipt,
   ShoppingCart,
   BarChart3,
-  AlertTriangle,
+  Lock,
+  Unlock,
+  Sparkles,
 } from 'lucide-react';
 import { SupportedLanguage } from '../lib/speechRecognition';
 import { CustomerSession } from '../../shared/session';
+import { AuthStatus } from '../lib/api';
 
 export type ActiveTab = 'billing' | 'inventory' | 'purchases' | 'expenses' | 'reorder' | 'analytics';
 
@@ -33,6 +36,9 @@ interface HeaderProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
   reorderCount?: number;
+  authStatus?: AuthStatus | null;
+  onOpenAccessModal?: () => void;
+  onLockStore?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -49,6 +55,9 @@ export const Header: React.FC<HeaderProps> = ({
   activeTab,
   onSelectTab,
   reorderCount = 0,
+  authStatus,
+  onOpenAccessModal,
+  onLockStore,
 }) => {
   return (
     <header className="bg-[#0B5D3B] text-white shadow-md sticky top-0 z-30">
@@ -75,8 +84,39 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Action Controls: Language, Scanner, History */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        {/* Action Controls: Access Status, Language, Scanner, History */}
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          {/* Access / Demo Mode Pill */}
+          {authStatus && !authStatus.requiresAccessCode && authStatus.demoMode && (
+            <span
+              className="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-semibold"
+              title="Isolated Public Demo Store (Sample Products Only)"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-emerald-300" />
+              <span>Public Demo</span>
+            </span>
+          )}
+          {authStatus?.requiresAccessCode && !authStatus.authorized && onOpenAccessModal && (
+            <button
+              onClick={onOpenAccessModal}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-xs font-bold transition shadow-xs"
+              title="Enter store access code to enable billing & inventory writes"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>Unlock</span>
+            </button>
+          )}
+          {authStatus?.requiresAccessCode && authStatus.authorized && onLockStore && (
+            <button
+              onClick={onLockStore}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-700/60 hover:bg-emerald-700 text-emerald-100 border border-emerald-500/40 text-xs font-semibold transition"
+              title="Store unlocked for this session. Click to lock."
+            >
+              <Unlock className="w-3.5 h-3.5 text-emerald-300" />
+              <span className="hidden sm:inline">Unlocked</span>
+            </button>
+          )}
+
           {/* Language Selector */}
           <div className="flex items-center bg-black/20 rounded-lg p-0.5 border border-white/10">
             <Globe className="w-4 h-4 ml-2 text-emerald-300 hidden sm:inline" />

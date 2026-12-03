@@ -10,16 +10,16 @@ import {
 
 const API_BASE = '/api';
 
+export interface AuthStatus {
+  requiresAccessCode: boolean;
+  authorized: boolean;
+  demoMode: boolean;
+}
+
 export function getStoreAccessCode(): string | null {
   try {
     if (typeof window === 'undefined') return null;
-    const urlParams = new URLSearchParams(window.location.search);
-    const codeFromUrl = urlParams.get('access_code');
-    if (codeFromUrl) {
-      sessionStorage.setItem('vanikirana_access_code', codeFromUrl);
-      return codeFromUrl;
-    }
-    return sessionStorage.getItem('vanikirana_access_code') || localStorage.getItem('vanikirana_access_code');
+    return sessionStorage.getItem('vanikirana_access_code');
   } catch {
     return null;
   }
@@ -27,12 +27,13 @@ export function getStoreAccessCode(): string | null {
 
 export function setStoreAccessCode(code: string | null): void {
   try {
-    if (code) {
-      sessionStorage.setItem('vanikirana_access_code', code);
+    if (typeof window === 'undefined') return;
+    if (code && code.trim()) {
+      sessionStorage.setItem('vanikirana_access_code', code.trim());
     } else {
       sessionStorage.removeItem('vanikirana_access_code');
-      localStorage.removeItem('vanikirana_access_code');
     }
+    localStorage.removeItem('vanikirana_access_code');
   } catch {}
 }
 
@@ -43,6 +44,58 @@ function getAuthHeaders(): Record<string, string> {
     headers['x-store-access-code'] = code;
   }
   return headers;
+}
+
+async function handleApiResponse<T>(res: Response, fallbackMessage: string): Promise<T> {
+  if (!res.ok) {
+    let message = fallbackMessage;
+    try {
+      const err = await res.json();
+      if (err?.message) message = err.message;
+    } catch {}
+    if (res.status === 401 && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('vanikirana:unauthorized', { detail: { message } }));
+    }
+    const error = new Error(message) as Error & { status?: number };
+    error.status = res.status;
+    throw error;
+  }
+  return res.json();
+}
+
+export async function fetchAuthStatus(): Promise<AuthStatus> {
+  const code = getStoreAccessCode();
+  const headers: Record<string, string> = {};
+  if (code) {
+    headers['x-store-access-code'] = code;
+  }
+  const res = await fetch(`${API_BASE}/auth/status`, { headers });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch auth status: ${res.statusText}`);
+  }
+  return res.json();
+}
+
+export async function verifyStoreAccessCode(accessCode: string): Promise<AuthStatus & { ok: boolean }> {
+  const trimmed = accessCode.trim();
+  const res = await fetch(`${API_BASE}/auth/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ accessCode: trimmed }),
+  });
+  if (!res.ok) {
+    let message = 'Invalid store access code';
+    try {
+      const err = await res.json();
+      if (err?.message) message = err.message;
+    } catch {}
+    const error = new Error(message) as Error & { status?: number };
+    error.status = res.status;
+    throw error;
+  }
+  const data = await res.json();
+  setStoreAccessCode(trimmed);
+  return data;
 }
 
 export async function checkHealth(): Promise<boolean> {
@@ -69,11 +122,7 @@ export async function updateProductPrice(id: string, pricePaise: number): Promis
     headers: getAuthHeaders(),
     body: JSON.stringify({ pricePaise }),
   });
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.message || 'Failed to update product price');
-  }
-  return res.json();
+  return handleApiResponse<Product>(res, 'Failed to update product price');
 }
 
 export async function createTransaction(payload: {
@@ -92,11 +141,7 @@ export async function createTransaction(payload: {
     headers: getAuthHeaders(),
     body: JSON.stringify(payload),
   });
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.message || 'Failed to save transaction');
-  }
-  return res.json();
+  return handleApiResponse<any>(res, 'Failed to save transaction');
 }
 
 export async function fetchTransactions(limit = 50): Promise<any[]> {
@@ -122,11 +167,7 @@ export async function createProduct(product: Partial<Product>): Promise<Product>
     headers: getAuthHeaders(),
     body: JSON.stringify(product),
   });
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.message || 'Failed to create product');
-  }
-  return res.json();
+  return handleApiResponse<Product>(res, 'Failed to create product');
 }
 
 export async function updateProduct(id: string, updates: Partial<Product>): Promise<Product> {
@@ -135,11 +176,7 @@ export async function updateProduct(id: string, updates: Partial<Product>): Prom
     headers: getAuthHeaders(),
     body: JSON.stringify(updates),
   });
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.message || 'Failed to update product');
-  }
-  return res.json();
+  return handleApiResponse<Product>(res, 'Failed to update product');
 }
 
 export async function deleteProduct(id: string): Promise<boolean> {
@@ -147,19 +184,12 @@ export async function deleteProduct(id: string): Promise<boolean> {
     method: 'DELETE',
     headers: getAuthHeaders(),
   });
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.message || 'Failed to delete product');
-  }
-  const data = await res.json();
+  const data = await handleApiResponse<{ ok?: boolean }>(res, 'Failed to delete product');
   return Boolean(data.ok);
 }
 
 export function getTransactionPdfUrl(id: string): string {
-  const code = getStoreAccessCode();
-  return code
-    ? `${API_BASE}/transactions/${id}/pdf?access_code=${encodeURIComponent(code)}`
-    : `${API_BASE}/transactions/${id}/pdf`;
+  return `${API_BASE}/transactions/${id}/pdf`;
 }
 
 export async function fetchPurchases(options: { month?: string; productId?: string; limit?: number } = {}): Promise<Purchase[]> {
@@ -189,11 +219,7 @@ export async function createPurchase(payload: {
     headers: getAuthHeaders(),
     body: JSON.stringify(payload),
   });
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.message || 'Failed to record stock purchase');
-  }
-  const data = await res.json();
+  const data = await handleApiResponse<{ purchase: Purchase }>(res, 'Failed to record stock purchase');
   return data.purchase;
 }
 
@@ -222,11 +248,7 @@ export async function createExpense(payload: {
     headers: getAuthHeaders(),
     body: JSON.stringify(payload),
   });
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.message || 'Failed to record expense');
-  }
-  const data = await res.json();
+  const data = await handleApiResponse<{ expense: Expense }>(res, 'Failed to record expense');
   return data.expense;
 }
 
@@ -235,10 +257,7 @@ export async function deleteExpense(id: string): Promise<boolean> {
     method: 'DELETE',
     headers: getAuthHeaders(),
   });
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.message || 'Failed to delete expense');
-  }
+  await handleApiResponse<{ ok?: boolean }>(res, 'Failed to delete expense');
   return true;
 }
 
@@ -273,7 +292,5 @@ export async function fetchMonthlyAnalytics(month?: string): Promise<MonthlyAnal
 
 export function getExportCsvUrl(type: 'sales' | 'inventory' | 'expenses' | 'profit-loss', month?: string): string {
   const m = month || new Date().toISOString().substring(0, 7);
-  const code = getStoreAccessCode();
-  const base = `${API_BASE}/reports/export-csv?type=${type}&month=${encodeURIComponent(m)}`;
-  return code ? `${base}&access_code=${encodeURIComponent(code)}` : base;
+  return `${API_BASE}/reports/export-csv?type=${type}&month=${encodeURIComponent(m)}`;
 }
